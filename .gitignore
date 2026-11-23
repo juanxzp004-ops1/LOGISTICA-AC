@@ -1,4 +1,4 @@
-﻿# Dependencias y resultados de compilación
+# Dependencias y resultados de compilación
 node_modules/
 .pnp/
 .pnp.*
@@ -22,6 +22,7 @@ web-build/
 *-service-role*
 service_role*
 /docs/credenciales-locales.txt
+/docs/credenciales-cloud.txt
 
 # Registros y archivos temporales
 npm-debug.log*
