@@ -1,0 +1,12 @@
+{
+  "expo": {
+    "name": "LOGÍSTICA A&C",
+    "slug": "logistica-ac",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "android": {
+      "package": "com.logisticaac.app"
+    }
+  }
+}

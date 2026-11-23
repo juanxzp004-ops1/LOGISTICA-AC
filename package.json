@@ -1,0 +1,20 @@
+{
+  "name": "logistica-ac",
+  "private": true,
+  "workspaces": [
+    "apps/web",
+    "apps/mobile",
+    "packages/shared"
+  ],
+  "scripts": {
+    "dev:web": "npm run dev --workspace @logistica-ac/web",
+    "dev:mobile": "npm run start --workspace @logistica-ac/mobile",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test:auth:local": "node scripts/test-auth-local.mjs",
+    "test:auth:invitation:local": "node scripts/test-auth-invitation-local.mjs"
+  },
+  "devDependencies": {
+    "supabase": "^2.122.0",
+    "typescript": "^5.9.3"
+  }
+}
