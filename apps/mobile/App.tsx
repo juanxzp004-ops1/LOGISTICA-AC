@@ -63,6 +63,9 @@ export default function App() {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [checkingSession, setCheckingSession] = useState(true);
+  const [needsName, setNeedsName] = useState(false);
+  const [profileName, setProfileName] = useState("");
+  const [pendingUserId, setPendingUserId] = useState<string | null>(null);
 
   useEffect(() => {
     const configuredClient = supabase;
@@ -172,6 +175,13 @@ export default function App() {
       setMessage("La cuenta no tiene una empresa activa con el rol requerido. Los propietarios y administradores acceden desde la web.");
       return;
     }
+    const currentName = (profile.display_name ?? "").trim();
+    if (!currentName || currentName.toLowerCase() === "usuario") {
+      setNeedsName(true);
+      setProfileName("");
+      setPendingUserId(userId);
+      return;
+    }
     setUser({ name: profile.display_name, experience, userId, membershipId: membership?.id, companyName });
   }
 
@@ -210,6 +220,29 @@ export default function App() {
     await supabase?.auth.signOut();
     setUser(null);
     setPassword("");
+    setNeedsName(false);
+    setPendingUserId(null);
+  }
+
+  async function saveName() {
+    const userId = pendingUserId;
+    if (!supabase || !userId) return;
+    const name = profileName.trim();
+    if (name.length < 2) { setMessage("Escribe tu nombre completo (mínimo 2 letras)."); return; }
+    if (name.length > 100) { setMessage("El nombre es demasiado largo."); return; }
+    setBusy(true);
+    setMessage("");
+    try {
+      const { error } = await supabase.from("profiles").update({ display_name: name }).eq("id", userId);
+      if (error) { setMessage(`No se pudo guardar tu nombre: ${error.message}`); return; }
+      setNeedsName(false);
+      setPendingUserId(null);
+      await loadProfile(userId);
+    } catch (error) {
+      setMessage(authErrorMessage(error));
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -222,6 +255,19 @@ export default function App() {
         </>}
         {checkingSession ? (
           <View style={styles.card}><ActivityIndicator color="#f47721" /><Text style={styles.copy}>Comprobando la sesión…</Text></View>
+        ) : needsName ? (
+          <View style={styles.card}>
+            <Text style={styles.eyebrow}>COMPLETA TU PERFIL</Text>
+            <Text style={styles.title}>Tu nombre</Text>
+            <Text style={styles.copy}>Escribe tu nombre real. La empresa lo verá en los pedidos que te asigne.</Text>
+            <TextInput style={styles.input} placeholder="Nombre completo" placeholderTextColor="#8492a3" autoComplete="name" value={profileName} onChangeText={setProfileName} />
+            <Pressable style={styles.button} onPress={() => void saveName()} disabled={busy || profileName.trim().length < 2}>
+              {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>Guardar nombre y continuar</Text>}
+            </Pressable>
+            <Pressable style={styles.linkButton} onPress={() => void signOut()}>
+              <Text style={styles.linkText}>Cerrar sesión</Text>
+            </Pressable>
+          </View>
         ) : user && supabase ? (
           <OrdersScreen client={supabase} profile={user} onSignOut={() => void signOut()} />
         ) : (
