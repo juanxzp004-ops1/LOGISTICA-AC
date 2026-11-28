@@ -28,7 +28,14 @@ function safeOrigin(request: NextRequest) {
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL;
   const origin = request.headers.get("origin");
   if (!siteUrl || !origin) return false;
-  try { return new URL(origin).origin === new URL(siteUrl).origin; } catch { return false; }
+  try {
+    const site = new URL(siteUrl);
+    const incoming = new URL(origin);
+    if (incoming.origin === site.origin) return true;
+    // En desarrollo, localhost y 127.0.0.1 apuntan al mismo equipo (distinto host).
+    const loopback = (host: string) => host === "localhost" || host === "127.0.0.1";
+    return loopback(site.hostname) && loopback(incoming.hostname) && site.port === incoming.port && site.protocol === incoming.protocol;
+  } catch { return false; }
 }
 
 export async function GET() {
