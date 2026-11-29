@@ -68,13 +68,13 @@ export function paymentStatusLabel(value: Database["public"]["Enums"]["payment_s
   return ({ not_applicable: "No aplica", pending: "Pendiente", paid: "Pagado", not_paid: "No pagado", partially_paid: "Pago parcial" })[value];
 }
 
-export function BrandHeader() {
+export function BrandHeader({ dark = false }: { dark?: boolean }) {
   return (
     <View style={ui.header}>
-      <View style={ui.logo}><Text style={ui.logoText}>A&amp;C</Text></View>
+      <View style={[ui.logo, dark && ui.logoDark]}><Text style={ui.logoText}>A&amp;C</Text></View>
       <View style={ui.brandCopy}>
-        <Text style={ui.brand}>LOGÍSTICA A&amp;C</Text>
-        <Text style={ui.slogan}>CONEXIÓN EXACTA, ENTREGA PERFECTA.</Text>
+        <Text style={[ui.brand, dark && ui.brandDark]}>LOGÍSTICA A&amp;C</Text>
+        <Text style={[ui.slogan, dark && ui.sloganDark]}>CONEXIÓN EXACTA, ENTREGA PERFECTA.</Text>
       </View>
       <View style={ui.headerAccent} />
     </View>
@@ -87,7 +87,7 @@ export function StatusBadge({ status }: { status: OrderStatus }) {
   return <View style={[ui.badge, { backgroundColor: background }]}><Text style={[ui.badgeText, { color }]}>{statusLabels[status]}</Text></View>;
 }
 
-export function BottomNavigation({ active, onSelect }: { active: MobileTab; onSelect: (tab: MobileTab) => void }) {
+export function BottomNavigation({ active, onSelect, dark = false }: { active: MobileTab; onSelect: (tab: MobileTab) => void; dark?: boolean }) {
   const items: Array<{ tab: MobileTab; label: string; icon: string; activeIcon: string }> = [
     { tab: "home", label: "Inicio", icon: "home-outline", activeIcon: "home" },
     { tab: "orders", label: "Pedidos", icon: "cube-outline", activeIcon: "cube" },
@@ -95,7 +95,7 @@ export function BottomNavigation({ active, onSelect }: { active: MobileTab; onSe
     { tab: "profile", label: "Perfil", icon: "person-circle-outline", activeIcon: "person-circle" },
   ];
   return (
-    <View style={ui.navigation}>
+    <View style={[ui.navigation, dark && ui.navigationDark]}>
       {items.map((item) => {
         const selected = active === item.tab;
         return (
@@ -108,7 +108,7 @@ export function BottomNavigation({ active, onSelect }: { active: MobileTab; onSe
             onPress={() => onSelect(item.tab)}
           >
             <Ionicons name={(selected ? item.activeIcon : item.icon) as any} size={21} color={selected ? palette.orange : "#8491A2"} />
-            <Text style={[ui.navLabel, selected && ui.navLabelSelected]}>{item.label}</Text>
+            <Text style={[ui.navLabel, selected && ui.navLabelSelected, dark && ui.navLabelDark, dark && selected && ui.navLabelSelectedDark]}>{item.label}</Text>
             {selected && <View style={ui.navIndicator} />}
           </Pressable>
         );
@@ -186,6 +186,9 @@ const ui = StyleSheet.create({
   brand: { color: palette.navy, fontSize: 13, fontWeight: "900", letterSpacing: 0.7 },
   slogan: { marginTop: 4, color: palette.muted, fontSize: 9, fontWeight: "600", letterSpacing: 0.25 },
   headerAccent: { width: 7, height: 34, backgroundColor: palette.cyan, borderRadius: 8 },
+  logoDark: { backgroundColor: "#0F1A2E", borderColor: palette.cyan },
+  brandDark: { color: "#F4F8FF" },
+  sloganDark: { color: "#8496B5" },
   badge: { alignSelf: "flex-start", paddingVertical: 6, paddingHorizontal: 10, borderRadius: 20 },
   badgeText: { fontSize: 11, fontWeight: "800" },
   navigation: { flexDirection: "row", minHeight: 70, paddingTop: 7, paddingBottom: 3, backgroundColor: palette.white, borderTopWidth: 1, borderTopColor: palette.border },
@@ -195,6 +198,9 @@ const ui = StyleSheet.create({
   navLabel: { color: "#8491A2", fontSize: 10, fontWeight: "600" },
   navLabelSelected: { color: palette.navy, fontWeight: "800" },
   navIndicator: { position: "absolute", bottom: 0, width: 18, height: 3, borderRadius: 4, backgroundColor: palette.orange },
+  navigationDark: { backgroundColor: "#0B1526", borderTopColor: "#1B2B45" },
+  navLabelDark: { color: "#8496B5" },
+  navLabelSelectedDark: { color: "#F4F8FF" },
   routeCard: { marginTop: 16, overflow: "hidden", backgroundColor: palette.white, borderRadius: 22, borderWidth: 1, borderColor: palette.border },
   routeTitleRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, paddingTop: 15, paddingBottom: 11 },
   routeTitle: { color: palette.navy, fontSize: 15, fontWeight: "800" },

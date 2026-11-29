@@ -19,6 +19,7 @@ import {
   type OrderEvent,
   type OrderStatus,
 } from "./mobile-ui";
+import HomeDashboard from "./HomeDashboard";
 
 type Order = Database["public"]["Tables"]["business_orders"]["Row"] | Database["public"]["Tables"]["personal_orders"]["Row"];
 type Profile = { name: string; experience: "courier_mobile" | "personal_mobile"; userId: string; membershipId?: string; companyName?: string };
@@ -486,18 +487,28 @@ export default function OrdersScreen({ client, profile, onSignOut }: Props) {
     );
   }
 
+  const isDarkHome = tab === "home" && !personal;
   return (
-    <View style={styles.screen}>
+    <View style={[styles.screen, isDarkHome && styles.screenDark]}>
       <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={loading} onRefresh={() => void refresh()} tintColor={palette.orange} colors={[palette.orange]} />}>
-        <BrandHeader />
-        {tab === "home" && renderHome()}
-        {tab === "orders" && renderOrderList()}
-        {tab === "activity" && renderActivity()}
-        {tab === "profile" && renderProfile()}
+        {isDarkHome ? (
+          <>
+            <BrandHeader dark />
+            <HomeDashboard profile={profile} orders={orders as any} loading={loading} loadError={loadError} onRefresh={refresh} onOpenOrder={openOrder} onGoToOrders={() => setTab("orders")} />
+          </>
+        ) : (
+          <>
+            <BrandHeader />
+            {tab === "home" && renderHome()}
+            {tab === "orders" && renderOrderList()}
+            {tab === "activity" && renderActivity()}
+            {tab === "profile" && renderProfile()}
+          </>
+        )}
         {!!message && <Text accessibilityRole={messageKind === "error" ? "alert" : "text"} style={[styles.feedback, messageKind === "error" ? styles.feedbackError : styles.feedbackSuccess]}>{message}</Text>}
         {busy && <View style={styles.busyRow}><ActivityIndicator color={palette.orange} /><Text style={styles.muted}>Procesando…</Text></View>}
       </ScrollView>
-      <BottomNavigation active={tab} onSelect={(nextTab) => { setTab(nextTab); setMessage(""); }} />
+      <BottomNavigation active={tab} onSelect={(nextTab) => { setTab(nextTab); setMessage(""); }} dark={isDarkHome} />
     </View>
   );
 }
@@ -602,6 +613,7 @@ const cardShadow = { shadowColor: "#0B1B33", shadowOffset: { width: 0, height: 3
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: palette.background },
+  screenDark: { backgroundColor: "#060B16" },
   page: { flexGrow: 1, paddingHorizontal: 17, paddingTop: 10, paddingBottom: 24 },
   hero: { minHeight: 152, flexDirection: "row", alignItems: "center", padding: 19, borderRadius: 23, backgroundColor: palette.navy },
   heroEyebrow: { color: palette.cyan, fontSize: 10, fontWeight: "900", letterSpacing: 1 },
