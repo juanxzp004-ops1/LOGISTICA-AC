@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@logistica-ac/shared";
 import {
@@ -488,7 +488,7 @@ export default function OrdersScreen({ client, profile, onSignOut }: Props) {
 
   return (
     <View style={styles.screen}>
-      <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={loading} onRefresh={() => void refresh()} tintColor={palette.orange} colors={[palette.orange]} />}>
         <BrandHeader />
         {tab === "home" && renderHome()}
         {tab === "orders" && renderOrderList()}
@@ -598,6 +598,8 @@ function formatDate(value: string) {
   return Number.isNaN(parsed.getTime()) ? "Fecha no disponible" : parsed.toLocaleString("es-CO", { dateStyle: "medium", timeStyle: "short" });
 }
 
+const cardShadow = { shadowColor: "#0B1B33", shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.07, shadowRadius: 9, elevation: 2 };
+
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: palette.background },
   page: { flexGrow: 1, paddingHorizontal: 17, paddingTop: 10, paddingBottom: 24 },
@@ -615,18 +617,18 @@ const styles = StyleSheet.create({
   sectionTitle: { marginTop: 18, marginBottom: 7, color: palette.navy, fontSize: 17, fontWeight: "900" },
   metricsCaption: { color: palette.muted, fontSize: 11 },
   metrics: { flexDirection: "row", gap: 9, marginTop: 11 },
-  metricCard: { flex: 1, minHeight: 93, padding: 12, borderRadius: 17, backgroundColor: palette.white, borderWidth: 1, borderColor: palette.border },
+  metricCard: { ...cardShadow, flex: 1, minHeight: 93, padding: 12, borderRadius: 17, backgroundColor: palette.white, borderWidth: 1, borderColor: palette.border },
   metricAccent: { width: 22, height: 4, borderRadius: 4 },
   metricValue: { marginTop: 11, color: palette.navy, fontSize: 22, fontWeight: "900" },
   metricLabel: { marginTop: 2, color: palette.muted, fontSize: 10, fontWeight: "700" },
-  pendingShortcut: { minHeight: 72, flexDirection: "row", alignItems: "center", gap: 12, marginTop: 13, padding: 13, borderRadius: 18, backgroundColor: palette.white, borderWidth: 1, borderColor: palette.border },
+  pendingShortcut: { ...cardShadow, minHeight: 72, flexDirection: "row", alignItems: "center", gap: 12, marginTop: 13, padding: 13, borderRadius: 18, backgroundColor: palette.white, borderWidth: 1, borderColor: palette.border },
   shortcutNumber: { width: 42, height: 42, alignItems: "center", justifyContent: "center", borderRadius: 14, backgroundColor: "#FFF0E4" },
   shortcutNumberText: { color: palette.orange, fontSize: 17, fontWeight: "900" },
   shortcutTitle: { color: palette.navy, fontSize: 13, fontWeight: "900" },
   shortcutSub: { marginTop: 4, color: palette.muted, fontSize: 10 },
   shortcutArrow: { color: palette.cyan, fontSize: 26, fontWeight: "500" },
   sectionHeading: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 8, marginBottom: 6 },
-  spotlightCard: { padding: 16, borderRadius: 20, backgroundColor: palette.white, borderWidth: 1, borderColor: palette.border },
+  spotlightCard: { ...cardShadow, padding: 16, borderRadius: 20, backgroundColor: palette.white, borderWidth: 1, borderColor: palette.border },
   orderCardTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 9 },
   cardEyebrow: { color: palette.muted, fontSize: 9, fontWeight: "900", letterSpacing: 0.9 },
   spotlightName: { marginTop: 8, color: palette.navy, fontSize: 17, fontWeight: "900" },
@@ -634,13 +636,13 @@ const styles = StyleSheet.create({
   orderDate: { marginTop: 7, color: "#8793A2", fontSize: 10 },
   pageTitle: { marginTop: 4, marginBottom: 8, color: palette.navy, fontSize: 25, fontWeight: "900" },
   eyebrow: { marginTop: 4, color: palette.orange, fontSize: 10, fontWeight: "900", letterSpacing: 1 },
-  panel: { marginTop: 13, padding: 16, borderRadius: 21, backgroundColor: palette.white, borderWidth: 1, borderColor: palette.border },
+  panel: { ...cardShadow, marginTop: 13, padding: 16, borderRadius: 21, backgroundColor: palette.white, borderWidth: 1, borderColor: palette.border },
   cardTitle: { marginTop: 5, color: palette.navy, fontSize: 20, fontWeight: "900" },
   body: { marginTop: 8, color: palette.muted, fontSize: 13, lineHeight: 19 },
   muted: { marginTop: 6, color: palette.muted, fontSize: 12, lineHeight: 18 },
   addButton: { minHeight: 42, alignItems: "center", justifyContent: "center", paddingHorizontal: 14, borderRadius: 13, backgroundColor: palette.orange },
   addButtonText: { color: palette.white, fontSize: 12, fontWeight: "900" },
-  orderCard: { marginTop: 9, padding: 14, borderRadius: 18, backgroundColor: palette.white, borderWidth: 1, borderColor: palette.border },
+  orderCard: { ...cardShadow, marginTop: 9, padding: 14, borderRadius: 18, backgroundColor: palette.white, borderWidth: 1, borderColor: palette.border },
   orderCardSelected: { borderColor: palette.cyan, backgroundColor: "#FBFEFF" },
   orderName: { flex: 1, color: palette.navy, fontSize: 13, fontWeight: "900" },
   detailHeading: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
@@ -686,12 +688,12 @@ const styles = StyleSheet.create({
   feedbackSuccess: { color: "#216A4B", backgroundColor: "#E7F5EE" },
   feedbackError: { color: "#963D32", backgroundColor: "#FFF1EF" },
   busyRow: { flexDirection: "row", justifyContent: "center", alignItems: "center", gap: 8, padding: 11 },
-  emptyState: { alignItems: "center", marginTop: 14, padding: 20, borderRadius: 18, backgroundColor: palette.white, borderWidth: 1, borderColor: palette.border },
+  emptyState: { ...cardShadow, alignItems: "center", marginTop: 14, padding: 20, borderRadius: 18, backgroundColor: palette.white, borderWidth: 1, borderColor: palette.border },
   emptyIcon: { width: 46, height: 46, alignItems: "center", justifyContent: "center", borderRadius: 16, backgroundColor: "#FFF0E4" },
   emptyIconText: { color: palette.orange, fontSize: 12, fontWeight: "900" },
   emptyTitle: { marginTop: 10, color: palette.navy, fontSize: 14, fontWeight: "900", textAlign: "center" },
   emptyBody: { marginTop: 5, color: palette.muted, fontSize: 12, lineHeight: 18, textAlign: "center" },
-  activityCard: { flexDirection: "row", gap: 10, marginTop: 12, padding: 13, borderRadius: 17, backgroundColor: palette.white, borderWidth: 1, borderColor: palette.border },
+  activityCard: { ...cardShadow, flexDirection: "row", gap: 10, marginTop: 12, padding: 13, borderRadius: 17, backgroundColor: palette.white, borderWidth: 1, borderColor: palette.border },
   activityMarker: { width: 17, alignItems: "center", paddingTop: 4 },
   activityDot: { width: 11, height: 11, borderRadius: 7, backgroundColor: palette.cyan },
   profileHero: { flexDirection: "row", alignItems: "center", gap: 13, marginBottom: 12 },

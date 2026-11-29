@@ -1,4 +1,5 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import type { Database } from "@logistica-ac/shared";
 
 export const palette = {
@@ -87,11 +88,11 @@ export function StatusBadge({ status }: { status: OrderStatus }) {
 }
 
 export function BottomNavigation({ active, onSelect }: { active: MobileTab; onSelect: (tab: MobileTab) => void }) {
-  const items: Array<{ tab: MobileTab; label: string; icon: string }> = [
-    { tab: "home", label: "Inicio", icon: "⌂" },
-    { tab: "orders", label: "Pedidos", icon: "▤" },
-    { tab: "activity", label: "Actividad", icon: "◷" },
-    { tab: "profile", label: "Perfil", icon: "●" },
+  const items: Array<{ tab: MobileTab; label: string; icon: string; activeIcon: string }> = [
+    { tab: "home", label: "Inicio", icon: "home-outline", activeIcon: "home" },
+    { tab: "orders", label: "Pedidos", icon: "cube-outline", activeIcon: "cube" },
+    { tab: "activity", label: "Actividad", icon: "time-outline", activeIcon: "time" },
+    { tab: "profile", label: "Perfil", icon: "person-circle-outline", activeIcon: "person-circle" },
   ];
   return (
     <View style={ui.navigation}>
@@ -106,7 +107,7 @@ export function BottomNavigation({ active, onSelect }: { active: MobileTab; onSe
             style={ui.navItem}
             onPress={() => onSelect(item.tab)}
           >
-            <Text style={[ui.navIcon, selected && ui.navIconSelected]}>{item.icon}</Text>
+            <Ionicons name={(selected ? item.activeIcon : item.icon) as any} size={21} color={selected ? palette.orange : "#8491A2"} />
             <Text style={[ui.navLabel, selected && ui.navLabelSelected]}>{item.label}</Text>
             {selected && <View style={ui.navIndicator} />}
           </Pressable>
