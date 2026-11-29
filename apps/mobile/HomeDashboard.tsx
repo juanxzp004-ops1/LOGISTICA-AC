@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, View } from "react-native";
 import Svg, { Circle, G, Line, Path, Rect } from "react-native-svg";
 import { Ionicons } from "@expo/vector-icons";
-import * as Location from "expo-location";
 import type { Database } from "@logistica-ac/shared";
 import { statusLabels } from "./mobile-ui";
+import { formatDistance, optimizeRoute } from "./route";
+import { useCurrentLocation } from "./useLocation";
 
 type Order = Database["public"]["Tables"]["business_orders"]["Row"];
 type Props = {
@@ -46,31 +47,7 @@ function initials(name: string) {
 }
 
 export default function HomeDashboard({ profile, orders, loading, loadError, onRefresh, onOpenOrder, onGoToOrders }: Props) {
-  const [coords, setCoords] = useState<{ latitude: number; longitude: number } | null>(null);
-  const [locStatus, setLocStatus] = useState<"loading" | "granted" | "denied" | "unavailable">("loading");
-
-  useEffect(() => {
-    let sub: Location.LocationSubscription | undefined;
-    let active = true;
-    (async () => {
-      try {
-        const { status } = await Location.requestForegroundPermissionsAsync();
-        if (!active) return;
-        if (status !== "granted") { setLocStatus("denied"); return; }
-        setLocStatus("granted");
-        const current = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
-        if (!active) return;
-        setCoords({ latitude: current.coords.latitude, longitude: current.coords.longitude });
-        sub = await Location.watchPositionAsync(
-          { accuracy: Location.Accuracy.Balanced, distanceInterval: 15 },
-          (loc) => { if (active) setCoords({ latitude: loc.coords.latitude, longitude: loc.coords.longitude }); }
-        );
-      } catch {
-        if (active) setLocStatus("unavailable");
-      }
-    })();
-    return () => { active = false; sub?.remove(); };
-  }, []);
+  const { coords, status: locStatus } = useCurrentLocation();
 
   const pending = orders.filter((o) => o.status === "pending");
   const activeOrders = orders.filter((o) => o.status === "picked_up" || o.status === "in_transit");
@@ -93,6 +70,10 @@ export default function HomeDashboard({ profile, orders, loading, loadError, onR
     return days;
   }, [delivered]);
   const weekMax = Math.max(1, ...week.map((d) => d.count));
+
+  const routable = orders.filter((o) => !["delivered", "not_delivered", "cancelled"].includes(o.status));
+  const route = optimizeRoute(routable, coords);
+  const routeDistance = route.reduce((sum, r) => sum + r.distanceMeters, 0);
 
   function call(phone: string) { void Linking.openURL(`tel:${phone.replace(/\s+/g, "")}`); }
   function waze(address: string) { void Linking.openURL(`https://waze.com/ul?q=${encodeURIComponent(address)}&navigate=yes`); }
@@ -154,6 +135,17 @@ export default function HomeDashboard({ profile, orders, loading, loadError, onR
         <Metric value={activeOrders.length} label="En proceso" color={dk.cyan} />
         <Metric value={delivered.length} label="Entregados" color={dk.green} />
       </View>
+
+      {route.length > 0 && (
+        <View style={styles.routeCard}>
+          <View style={styles.routeHead}>
+            <Ionicons name="git-branch-outline" size={16} color={dk.cyan} />
+            <Text style={styles.routeTitle}>Ruta optimizada</Text>
+            <Text style={styles.routeMeta}>{route.length} paradas · {formatDistance(routeDistance)}</Text>
+          </View>
+          <Text style={styles.routeHint}>Orden sugerido por cercanía desde tu ubicación actual.</Text>
+        </View>
+      )}
 
       {focus ? (
         <View style={styles.focusCard}>
@@ -246,6 +238,11 @@ const styles = StyleSheet.create({
   metricAccent: { width: 20, height: 4, borderRadius: 4 },
   metricValue: { marginTop: 10, fontSize: 24, fontWeight: "900" },
   metricLabel: { marginTop: 2, color: dk.muted, fontSize: 10, fontWeight: "700" },
+  routeCard: { padding: 14, borderRadius: 18, backgroundColor: dk.card, borderWidth: 1, borderColor: dk.border },
+  routeHead: { flexDirection: "row", alignItems: "center", gap: 8 },
+  routeTitle: { flex: 1, color: dk.text, fontSize: 13, fontWeight: "900" },
+  routeMeta: { color: dk.cyan, fontSize: 11, fontWeight: "800" },
+  routeHint: { marginTop: 6, color: dk.muted, fontSize: 10, lineHeight: 16 },
   focusCard: { padding: 15, borderRadius: 20, backgroundColor: dk.card, borderWidth: 1, borderColor: dk.border },
   focusTop: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
   focusEyebrow: { color: dk.muted, fontSize: 9, fontWeight: "900", letterSpacing: 0.9 },

@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@logistica-ac/shared";
 import {
@@ -20,6 +21,8 @@ import {
   type OrderStatus,
 } from "./mobile-ui";
 import HomeDashboard from "./HomeDashboard";
+import { formatDistance, optimizeRoute } from "./route";
+import { useCurrentLocation } from "./useLocation";
 
 type Order = Database["public"]["Tables"]["business_orders"]["Row"] | Database["public"]["Tables"]["personal_orders"]["Row"];
 type Profile = { name: string; experience: "courier_mobile" | "personal_mobile"; userId: string; membershipId?: string; companyName?: string };
@@ -70,6 +73,18 @@ export default function OrdersScreen({ client, profile, onSignOut }: Props) {
   const deliveredOrders = orders.filter((order) => order.status === "delivered");
   const spotlight = pendingOrders[0] ?? activeOrders[0] ?? orders[0] ?? null;
   const nameNeedsCompletion = profileName.trim().toLocaleLowerCase("es-CO") === "usuario";
+
+  const { coords } = useCurrentLocation(!personal);
+  const businessOrders = orders as Database["public"]["Tables"]["business_orders"]["Row"][];
+  const routable = !personal ? businessOrders.filter((o) => !["delivered", "not_delivered", "cancelled"].includes(o.status)) : [];
+  const route = optimizeRoute(routable, coords);
+  const routeDistance = route.reduce((sum, r) => sum + r.distanceMeters, 0);
+  const routeById = new Map(route.map((r) => [r.order.id, r]));
+  const displayOrders = useMemo(() => {
+    if (personal || route.length === 0) return orders;
+    const routedIds = new Set(route.map((r) => r.order.id));
+    return [...route.map((r) => r.order as Order), ...orders.filter((o) => !routedIds.has(o.id))];
+  }, [personal, route, orders]);
 
   function showMessage(text: string, kind: "success" | "error") {
     setMessage(text);
@@ -365,15 +380,25 @@ export default function OrdersScreen({ client, profile, onSignOut }: Props) {
           <View style={{ flex: 1 }}><Text style={styles.eyebrow}>{personal ? "TU ESPACIO PERSONAL" : "TU JORNADA"}</Text><Text style={styles.pageTitle}>{personal ? "Mis pedidos" : "Pedidos asignados"}</Text></View>
           {personal && !creating && !editing && <Pressable accessibilityRole="button" style={styles.addButton} onPress={startCreate}><Text style={styles.addButtonText}>+ Crear</Text></Pressable>}
         </View>
+        {!personal && route.length > 0 && (
+          <View style={styles.routeBanner}>
+            <Ionicons name="git-branch-outline" size={14} color={palette.cyan} />
+            <Text style={styles.routeBannerText}>Ruta optimizada: {route.length} paradas · {formatDistance(routeDistance)}</Text>
+          </View>
+        )}
         {(creating || editing) ? renderPersonalForm() : (
           <>
             {loadingState}
-            {!loading && !loadError && orders.length === 0 && <EmptyState title={personal ? "Aún no tienes pedidos" : "No tienes pedidos asignados"} body={personal ? "Cuando crees un pedido, aparecerá aquí." : "Los nuevos pedidos que te asignen aparecerán en esta lista."} />}
-            {!loading && !loadError && orders.map((order) => (
+            {!loading && !loadError && displayOrders.length === 0 && <EmptyState title={personal ? "Aún no tienes pedidos" : "No tienes pedidos asignados"} body={personal ? "Cuando crees un pedido, aparecerá aquí." : "Los nuevos pedidos que te asignen aparecerán en esta lista."} />}
+            {!loading && !loadError && displayOrders.map((order) => (
               <Pressable key={order.id} accessibilityRole="button" style={[styles.orderCard, selectedId === order.id && styles.orderCardSelected]} onPress={() => openOrder(order)}>
-                <View style={styles.orderCardTop}><Text style={styles.orderName} numberOfLines={1}>{order.customer_name}</Text><StatusBadge status={order.status} /></View>
+                <View style={styles.orderCardTop}>
+                  {routeById.has(order.id) && <View style={styles.seqBadge}><Text style={styles.seqBadgeText}>{routeById.get(order.id)!.sequence}</Text></View>}
+                  <Text style={styles.orderName} numberOfLines={1}>{order.customer_name}</Text>
+                  <StatusBadge status={order.status} />
+                </View>
                 <Text style={styles.orderAddress} numberOfLines={2}>{order.address}{order.neighborhood ? `, ${order.neighborhood}` : ""} · {order.city}</Text>
-                <Text style={styles.orderDate}>Actualizado {formatDate(order.updated_at)}</Text>
+                <Text style={styles.orderDate}>Actualizado {formatDate(order.updated_at)}{routeById.has(order.id) ? ` · a ${formatDistance(routeById.get(order.id)!.distanceMeters)}` : ""}</Text>
               </Pressable>
             ))}
             {selected && !loading && renderOrderDetails(selected)}
@@ -656,6 +681,10 @@ const styles = StyleSheet.create({
   addButtonText: { color: palette.white, fontSize: 12, fontWeight: "900" },
   orderCard: { ...cardShadow, marginTop: 9, padding: 14, borderRadius: 18, backgroundColor: palette.white, borderWidth: 1, borderColor: palette.border },
   orderCardSelected: { borderColor: palette.cyan, backgroundColor: "#FBFEFF" },
+  routeBanner: { flexDirection: "row", alignItems: "center", gap: 7, marginTop: 10, paddingHorizontal: 12, paddingVertical: 10, borderRadius: 13, backgroundColor: "#EAF7FA", borderWidth: 1, borderColor: "#CBE9F0" },
+  routeBannerText: { flex: 1, color: palette.navy, fontSize: 11, fontWeight: "800" },
+  seqBadge: { width: 22, height: 22, alignItems: "center", justifyContent: "center", marginRight: 8, borderRadius: 11, backgroundColor: palette.cyan },
+  seqBadgeText: { color: palette.white, fontSize: 11, fontWeight: "900" },
   orderName: { flex: 1, color: palette.navy, fontSize: 13, fontWeight: "900" },
   detailHeading: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
   closeButton: { width: 38, height: 38, alignItems: "center", justifyContent: "center", borderRadius: 13, backgroundColor: palette.background },
