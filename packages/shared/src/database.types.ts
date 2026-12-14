@@ -51,6 +51,7 @@ export type Database = {
           id: string
           order_id: string
         }
+        ComputedFields: never
         Insert: {
           assigned_at?: string
           assigned_by: string
@@ -109,7 +110,7 @@ export type Database = {
           actor_user_id: string
           company_id: string
           created_at: string
-          details: Json
+          details: NonNullable<Json>
           event_type: string
           id: string
           new_status: Database["public"]["Enums"]["order_status"] | null
@@ -118,11 +119,12 @@ export type Database = {
           order_id: string
           reason: Database["public"]["Enums"]["non_delivery_reason"] | null
         }
+        ComputedFields: never
         Insert: {
           actor_user_id: string
           company_id: string
           created_at?: string
-          details?: Json
+          details?: NonNullable<Json>
           event_type: string
           id?: string
           new_status?: Database["public"]["Enums"]["order_status"] | null
@@ -135,7 +137,7 @@ export type Database = {
           actor_user_id?: string
           company_id?: string
           created_at?: string
-          details?: Json
+          details?: NonNullable<Json>
           event_type?: string
           id?: string
           new_status?: Database["public"]["Enums"]["order_status"] | null
@@ -184,6 +186,7 @@ export type Database = {
           updated_at: string
           updated_by: string
         }
+        ComputedFields: never
         Insert: {
           address: string
           amount_to_collect?: number
@@ -261,6 +264,7 @@ export type Database = {
           name: string
           status: Database["public"]["Enums"]["company_status"]
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by: string
@@ -291,15 +295,16 @@ export type Database = {
         Row: {
           actor_user_id: string | null
           created_at: string
-          details: Json
+          details: NonNullable<Json>
           event_type: string
           id: string
           invitation_id: string
         }
+        ComputedFields: never
         Insert: {
           actor_user_id?: string | null
           created_at?: string
-          details?: Json
+          details?: NonNullable<Json>
           event_type: string
           id?: string
           invitation_id: string
@@ -307,7 +312,7 @@ export type Database = {
         Update: {
           actor_user_id?: string | null
           created_at?: string
-          details?: Json
+          details?: NonNullable<Json>
           event_type?: string
           id?: string
           invitation_id?: string
@@ -342,6 +347,7 @@ export type Database = {
           role: Database["public"]["Enums"]["company_role"]
           status: Database["public"]["Enums"]["company_invitation_status"]
         }
+        ComputedFields: never
         Insert: {
           accepted_at?: string | null
           accepted_by?: string | null
@@ -395,16 +401,17 @@ export type Database = {
           actor_user_id: string
           company_id: string
           created_at: string
-          details: Json
+          details: NonNullable<Json>
           event_type: string
           id: string
           membership_id: string
         }
+        ComputedFields: never
         Insert: {
           actor_user_id: string
           company_id: string
           created_at?: string
-          details?: Json
+          details?: NonNullable<Json>
           event_type: string
           id?: string
           membership_id: string
@@ -413,7 +420,7 @@ export type Database = {
           actor_user_id?: string
           company_id?: string
           created_at?: string
-          details?: Json
+          details?: NonNullable<Json>
           event_type?: string
           id?: string
           membership_id?: string
@@ -452,6 +459,7 @@ export type Database = {
           role: Database["public"]["Enums"]["company_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           company_id: string
           created_at?: string
@@ -503,6 +511,7 @@ export type Database = {
           note: string | null
           state: Database["public"]["Enums"]["courier_activity_state"]
         }
+        ComputedFields: never
         Insert: {
           changed_at?: string
           changed_by: string
@@ -544,6 +553,7 @@ export type Database = {
           membership_id: string
           notes: string | null
         }
+        ComputedFields: never
         Insert: {
           company_id: string
           created_at?: string
@@ -579,17 +589,18 @@ export type Database = {
         Row: {
           actor_user_id: string
           created_at: string
-          details: Json
+          details: NonNullable<Json>
           event_type: string
           id: string
           new_status: Database["public"]["Enums"]["order_status"] | null
           old_status: Database["public"]["Enums"]["order_status"] | null
           order_id: string
         }
+        ComputedFields: never
         Insert: {
           actor_user_id: string
           created_at?: string
-          details?: Json
+          details?: NonNullable<Json>
           event_type: string
           id?: string
           new_status?: Database["public"]["Enums"]["order_status"] | null
@@ -599,7 +610,7 @@ export type Database = {
         Update: {
           actor_user_id?: string
           created_at?: string
-          details?: Json
+          details?: NonNullable<Json>
           event_type?: string
           id?: string
           new_status?: Database["public"]["Enums"]["order_status"] | null
@@ -642,6 +653,7 @@ export type Database = {
           status: Database["public"]["Enums"]["order_status"]
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           address: string
           amount_to_collect?: number
@@ -698,6 +710,7 @@ export type Database = {
           phone: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           account_type: Database["public"]["Enums"]["account_type"]
           created_at?: string
@@ -718,12 +731,51 @@ export type Database = {
         }
         Relationships: []
       }
+      push_tokens: {
+        Row: {
+          created_at: string
+          expo_push_token: string
+          id: string
+          platform: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          expo_push_token: string
+          id?: string
+          platform?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          expo_push_token?: string
+          id?: string
+          platform?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "push_tokens_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      accept_my_company_invitation: { Args: never; Returns: string }
+      accept_my_company_invitation: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
       activate_company_member: {
         Args: { p_membership: string }
         Returns: undefined
@@ -846,6 +898,10 @@ export type Database = {
         Args: { p_delivered: boolean; p_invitation: string }
         Returns: undefined
       }
+      register_push_token: {
+        Args: { p_expo_push_token: string; p_platform?: string }
+        Returns: undefined
+      }
       reject_inactive_auth_user: { Args: { event: Json }; Returns: Json }
       revoke_company_invitation: {
         Args: { p_invitation: string }
@@ -866,6 +922,10 @@ export type Database = {
           p_note?: string
           p_state: Database["public"]["Enums"]["courier_activity_state"]
         }
+        Returns: undefined
+      }
+      unregister_push_token: {
+        Args: { p_expo_push_token: string }
         Returns: undefined
       }
     }

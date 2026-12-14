@@ -6,7 +6,17 @@
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "android": {
-      "package": "com.logisticaac.app"
-    }
+      "package": "com.logisticaac.app",
+      "googleServicesFile": "./google-services.json"
+    },
+    "plugins": [
+      "expo-notifications"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "c610fcc7-e55a-4368-b5f9-ed5cc6e92bdf"
+      }
+    },
+    "owner": "carloslxz"
   }
 }

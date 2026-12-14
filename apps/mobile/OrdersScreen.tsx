@@ -24,7 +24,7 @@ import {
 import HomeDashboard from "./HomeDashboard";
 import { formatDistance, optimizeRoute } from "./route";
 import { useCurrentLocation } from "./useLocation";
-import { notifyNewOrder, setupNotifications } from "./notifications";
+import { notifyNewOrder, registerPushToken } from "./notifications";
 
 type Order = Database["public"]["Tables"]["business_orders"]["Row"] | Database["public"]["Tables"]["personal_orders"]["Row"];
 type Profile = { name: string; experience: "courier_mobile" | "personal_mobile"; userId: string; membershipId?: string; companyName?: string };
@@ -133,13 +133,13 @@ export default function OrdersScreen({ client, profile, onSignOut }: Props) {
     knownOrderIds.current = ids;
   }, [orders, personal]);
 
-  // Preparación de notificaciones y refresco automático cada 25 s (solo domiciliarios).
+  // Preparación de notificaciones push y refresco automático cada 25 s (solo domiciliarios).
   useEffect(() => {
     if (personal) return;
-    void setupNotifications();
+    void registerPushToken(client);
     const interval = setInterval(() => { void refresh(true); }, 25000);
     return () => clearInterval(interval);
-  }, [personal, refresh]);
+  }, [personal, refresh, client]);
 
   useEffect(() => {
     if (!selectedId) {

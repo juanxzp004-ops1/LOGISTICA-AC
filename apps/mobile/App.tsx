@@ -7,6 +7,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { getAccountExperience, type AccountType, type CompanyRole, type Database } from "@logistica-ac/shared";
 import OrdersScreen from "./OrdersScreen";
+import { unregisterCurrentPushToken } from "./notifications";
 
 type UserExperience = "courier_mobile" | "personal_mobile";
 type AuthenticatedUser = { name: string; experience: UserExperience; userId: string; membershipId?: string; companyName?: string };
@@ -218,6 +219,7 @@ export default function App() {
   }
 
   async function signOut() {
+    if (supabase) await unregisterCurrentPushToken(supabase);
     await supabase?.auth.signOut();
     setUser(null);
     setPassword("");
