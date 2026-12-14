@@ -3,6 +3,8 @@ node_modules/
 .pnp/
 .pnp.*
 .next/
+.amplify/
+.open-next/
 out/
 build/
 dist/
