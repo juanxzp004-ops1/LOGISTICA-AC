@@ -23,6 +23,7 @@ import {
 import HomeDashboard from "./HomeDashboard";
 import { formatDistance, optimizeRoute } from "./route";
 import { useCurrentLocation } from "./useLocation";
+import { notifyNewOrder, setupNotifications } from "./notifications";
 
 type Order = Database["public"]["Tables"]["business_orders"]["Row"] | Database["public"]["Tables"]["personal_orders"]["Row"];
 type Profile = { name: string; experience: "courier_mobile" | "personal_mobile"; userId: string; membershipId?: string; companyName?: string };
@@ -91,8 +92,8 @@ export default function OrdersScreen({ client, profile, onSignOut }: Props) {
     setMessageKind(kind);
   }
 
-  const refresh = useCallback(async () => {
-    setLoading(true);
+  const refresh = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     setLoadError("");
     try {
       const table = personal ? "personal_orders" : "business_orders";
@@ -109,11 +110,35 @@ export default function OrdersScreen({ client, profile, onSignOut }: Props) {
       setLoadError("No se pudieron cargar los pedidos. Comprueba la conexión e inténtalo de nuevo.");
       setOrders([]);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, [client, personal]);
 
   useEffect(() => { void refresh(); }, [refresh]);
+
+  // Detección de pedidos nuevos (solo domiciliarios): notificación local + aviso en pantalla.
+  const knownOrderIds = useRef<Set<string> | null>(null);
+  useEffect(() => {
+    if (personal) return;
+    const ids = new Set(orders.map((o) => o.id));
+    if (knownOrderIds.current === null) { knownOrderIds.current = ids; return; }
+    const fresh = orders.filter((o) => !knownOrderIds.current!.has(o.id) && o.status === "pending");
+    if (fresh.length > 0) {
+      for (const order of fresh) {
+        void notifyNewOrder(order.customer_name, order.address);
+        showMessage(`Nuevo pedido asignado: ${order.customer_name}`, "success");
+      }
+    }
+    knownOrderIds.current = ids;
+  }, [orders, personal]);
+
+  // Preparación de notificaciones y refresco automático cada 25 s (solo domiciliarios).
+  useEffect(() => {
+    if (personal) return;
+    void setupNotifications();
+    const interval = setInterval(() => { void refresh(true); }, 25000);
+    return () => clearInterval(interval);
+  }, [personal, refresh]);
 
   useEffect(() => {
     if (!selectedId) {
