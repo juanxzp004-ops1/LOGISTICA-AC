@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import * as Haptics from "expo-haptics";
 import type { Database } from "@logistica-ac/shared";
 
 export const palette = {
@@ -105,7 +106,7 @@ export function BottomNavigation({ active, onSelect, dark = false }: { active: M
             accessibilityState={{ selected }}
             accessibilityLabel={item.label}
             style={ui.navItem}
-            onPress={() => onSelect(item.tab)}
+            onPress={() => { void Haptics.selectionAsync(); onSelect(item.tab); }}
           >
             <Ionicons name={(selected ? item.activeIcon : item.icon) as any} size={21} color={selected ? palette.orange : "#8491A2"} />
             <Text style={[ui.navLabel, selected && ui.navLabelSelected, dark && ui.navLabelDark, dark && selected && ui.navLabelSelectedDark]}>{item.label}</Text>

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import * as Haptics from "expo-haptics";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@logistica-ac/shared";
 import {
@@ -577,11 +578,11 @@ function EmptyState({ title, body }: { title: string; body: string }) {
 
 function ActionButton({ label, onPress, disabled = false, variant = "primary" }: { label: string; onPress: () => void; disabled?: boolean; variant?: "primary" | "secondary" | "danger" }) {
   const buttonStyle = variant === "danger" ? styles.actionDanger : variant === "secondary" ? styles.actionSecondary : styles.actionPrimary;
-  return <Pressable accessibilityRole="button" style={({ pressed }) => [styles.actionButton, buttonStyle, disabled && styles.actionDisabled, pressed && !disabled && styles.actionPressed]} disabled={disabled} onPress={onPress}><Text style={styles.actionText}>{label}</Text></Pressable>;
+  return <Pressable accessibilityRole="button" style={({ pressed }) => [styles.actionButton, buttonStyle, disabled && styles.actionDisabled, pressed && !disabled && styles.actionPressed]} disabled={disabled} onPress={() => { void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); onPress(); }}><Text style={styles.actionText}>{label}</Text></Pressable>;
 }
 
 function Choice({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
-  return <Pressable accessibilityRole="radio" accessibilityState={{ selected }} style={[styles.choice, selected && styles.choiceSelected]} onPress={onPress}><Text style={[styles.choiceText, selected && styles.choiceTextSelected]}>{label}</Text></Pressable>;
+  return <Pressable accessibilityRole="radio" accessibilityState={{ selected }} style={[styles.choice, selected && styles.choiceSelected]} onPress={() => { void Haptics.selectionAsync(); onPress(); }}><Text style={[styles.choiceText, selected && styles.choiceTextSelected]}>{label}</Text></Pressable>;
 }
 
 function Field({ label, value, onChange, keyboard, multiline = false }: { label: string; value: string; onChange: (value: string) => void; keyboard?: "phone-pad" | "decimal-pad"; multiline?: boolean }) {

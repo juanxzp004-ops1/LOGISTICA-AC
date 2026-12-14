@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import * as Haptics from "expo-haptics";
 import type { Database } from "@logistica-ac/shared";
 import { statusLabels } from "./mobile-ui";
 import { formatDistance, optimizeRoute } from "./route";
@@ -103,7 +104,7 @@ export default function HomeDashboard({ profile, orders, loading, loadError, onR
             <Text style={styles.mapLabel}>PRÓXIMA ENTREGA</Text>
             <Text style={styles.mapAddress} numberOfLines={1}>{focus ? focus.address : "Sin pedido asignado"}</Text>
           </View>
-          <Pressable style={styles.mapAction} onPress={() => (focus ? onOpenOrder(focus) : onGoToOrders())}>
+          <Pressable style={styles.mapAction} onPress={() => { void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); focus ? onOpenOrder(focus) : onGoToOrders(); }}>
             <Text style={styles.mapActionText}>{focus ? "Ver ruta" : "Ver pedidos"}</Text>
           </Pressable>
         </View>
@@ -189,7 +190,7 @@ function Metric({ value, label, color }: { value: number; label: string; color: 
 
 function QuickAction({ icon, label, color, onPress }: { icon: any; label: string; color: string; onPress: () => void }) {
   return (
-    <Pressable accessibilityRole="button" style={({ pressed }) => [styles.quickButton, { borderColor: color + "55", backgroundColor: color + "14" }, pressed && styles.pressed]} onPress={onPress}>
+    <Pressable accessibilityRole="button" style={({ pressed }) => [styles.quickButton, { borderColor: color + "55", backgroundColor: color + "14" }, pressed && styles.pressed]} onPress={() => { void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); onPress(); }}>
       <Ionicons name={icon} size={18} color={color} />
       <Text style={[styles.quickLabel, { color }]}>{label}</Text>
     </Pressable>

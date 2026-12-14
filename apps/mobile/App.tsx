@@ -3,7 +3,8 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { AppState } from "react-native";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, SafeAreaView, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { getAccountExperience, type AccountType, type CompanyRole, type Database } from "@logistica-ac/shared";
 import OrdersScreen from "./OrdersScreen";
 
@@ -246,7 +247,8 @@ export default function App() {
   }
 
   return (
-    <SafeAreaView style={styles.safe}>
+    <SafeAreaProvider>
+      <SafeAreaView style={styles.safe}>
       <View style={[styles.container, user && styles.authenticatedContainer]}>
         {!user && <>
           <View style={styles.logo}><Text style={styles.logoText}>A&amp;C</Text></View>
@@ -290,7 +292,8 @@ export default function App() {
         )}
         {!!message && <Text accessibilityRole="alert" style={styles.message}>{message}</Text>}
       </View>
-    </SafeAreaView>
+      </SafeAreaView>
+    </SafeAreaProvider>
   );
 }
 
