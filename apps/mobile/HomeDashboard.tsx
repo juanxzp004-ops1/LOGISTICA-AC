@@ -1,11 +1,11 @@
 import { useMemo } from "react";
 import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, View } from "react-native";
-import Svg, { Circle, G, Line, Path, Rect } from "react-native-svg";
 import { Ionicons } from "@expo/vector-icons";
 import type { Database } from "@logistica-ac/shared";
 import { statusLabels } from "./mobile-ui";
 import { formatDistance, optimizeRoute } from "./route";
 import { useCurrentLocation } from "./useLocation";
+import RealMap from "./RealMap";
 
 type Order = Database["public"]["Tables"]["business_orders"]["Row"];
 type Props = {
@@ -74,6 +74,7 @@ export default function HomeDashboard({ profile, orders, loading, loadError, onR
   const routable = orders.filter((o) => !["delivered", "not_delivered", "cancelled"].includes(o.status));
   const route = optimizeRoute(routable, coords);
   const routeDistance = route.reduce((sum, r) => sum + r.distanceMeters, 0);
+  const routeStops = route.map((r) => ({ sequence: r.sequence, latitude: r.order.latitude, longitude: r.order.longitude }));
 
   function call(phone: string) { void Linking.openURL(`tel:${phone.replace(/\s+/g, "")}`); }
   function waze(address: string) { void Linking.openURL(`https://waze.com/ul?q=${encodeURIComponent(address)}&navigate=yes`); }
@@ -92,28 +93,7 @@ export default function HomeDashboard({ profile, orders, loading, loadError, onR
   return (
     <View style={styles.root}>
       <View style={styles.mapCard}>
-        <Svg width="100%" height="100%" viewBox="0 0 320 190">
-          <Rect x={0} y={0} width={320} height={190} fill="#0A1424" />
-          <G stroke="#1B2B45" strokeWidth={2}>
-            <Line x1={-10} y1={40} x2={330} y2={20} />
-            <Line x1={-10} y1={120} x2={330} y2={100} />
-            <Line x1={60} y1={-10} x2={40} y2={200} />
-            <Line x1={200} y1={-10} x2={180} y2={200} />
-            <Line x1={280} y1={-10} x2={260} y2={200} />
-          </G>
-          <G stroke="#16233A" strokeWidth={1}>
-            <Line x1={-10} y1={75} x2={330} y2={62} />
-            <Line x1={130} y1={-10} x2={120} y2={200} />
-          </G>
-          <Path d="M 60 150 C 110 150, 110 90, 160 90 S 230 60, 262 48" fill="none" stroke={dk.cyan} strokeWidth={3.5} strokeLinecap="round" strokeDasharray="7 6" />
-          <Circle cx={262} cy={48} r={9} fill="#FFFFFF" opacity={0.12} />
-          <Circle cx={262} cy={48} r={5} fill={dk.orange} />
-          <Circle cx={262} cy={48} r={2} fill="#FFFFFF" />
-          <Circle cx={60} cy={150} r={16} fill={dk.cyan} opacity={0.16} />
-          <Circle cx={60} cy={150} r={9} fill={dk.cyan} opacity={0.35} />
-          <Circle cx={60} cy={150} r={6} fill={dk.cyan} />
-          <Circle cx={60} cy={150} r={2.5} fill="#FFFFFF" />
-        </Svg>
+        <RealMap courier={coords} stops={routeStops} />
         <View style={styles.mapTop}>
           <View style={styles.liveChip}><View style={styles.liveDot} /><Text style={styles.liveText}>EN RUTA</Text></View>
           <View style={styles.gpsChip}><Text style={styles.gpsChipText}>{locStatus === "granted" ? "GPS ACTIVO" : "GPS"}</Text></View>
