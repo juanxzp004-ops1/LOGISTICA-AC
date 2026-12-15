@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { getSupabaseServerClient } from "@/lib/supabase-server";
 import ManagementWorkspace from "./workspace";
+import "./gestion.css";
 
 export default async function CompanyManagementPage() {
   const supabase = await getSupabaseServerClient();

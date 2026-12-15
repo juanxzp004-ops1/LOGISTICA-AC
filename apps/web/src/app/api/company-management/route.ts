@@ -5,7 +5,7 @@ import { getSupabaseServerClient } from "@/lib/supabase-server";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
 
 type Role = "owner" | "admin" | "courier";
-type Actor = { userId: string; companyId: string; role: Role; db: SupabaseClient<any> };
+type Actor = { userId: string; email: string | null; companyId: string; role: Role; db: SupabaseClient<any> };
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 async function getActor(): Promise<{ actor?: Actor; response?: NextResponse }> {
@@ -21,7 +21,34 @@ async function getActor(): Promise<{ actor?: Actor; response?: NextResponse }> {
   if (error || !membership || !["owner", "admin"].includes(membership.role) || company?.status !== "active") {
     return { response: NextResponse.json({ error: "No tienes permisos administrativos en una empresa activa." }, { status: 403 }) };
   }
-  return { actor: { userId: user.id, companyId: membership.company_id, role: membership.role, db } };
+  return { actor: { userId: user.id, email: user.email ?? null, companyId: membership.company_id, role: membership.role, db } };
+}
+
+/**
+ * Envía (o reenvía) el enlace de invitación por correo usando el cliente
+ * administrativo de Supabase Auth. Si la cuenta ya existe se usa un enlace
+ * de acceso (OTP) con redirección al panel; si no existe se crea y se invita.
+ */
+async function deliverInvitationEmail(email: string): Promise<void> {
+  const admin = getSupabaseAdminClient();
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL!;
+  let existing = false;
+  for (let page = 1; ; page++) {
+    const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 1000 });
+    if (error) throw error;
+    if (data.users.some((user) => user.email?.toLowerCase() === email)) { existing = true; break; }
+    if (data.users.length < 1000) break;
+  }
+  if (existing) {
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+    const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
+    const publicAuth = createClient<Database>(url, anon, { auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false } });
+    const { error } = await publicAuth.auth.signInWithOtp({ email, options: { emailRedirectTo: siteUrl, shouldCreateUser: false } });
+    if (error) throw error;
+  } else {
+    const { error } = await admin.auth.admin.inviteUserByEmail(email, { redirectTo: siteUrl, data: { logistica_invitation_setup: true } });
+    if (error) throw error;
+  }
 }
 
 function safeOrigin(request: NextRequest) {
@@ -45,11 +72,12 @@ export async function GET() {
     .select("id,name,legal_name,status,created_at,profiles!companies_created_by_fkey(display_name)")
     .eq("id", actor!.companyId).maybeSingle();
   if (companyError || !company) return NextResponse.json({ error: "No se pudo consultar la empresa." }, { status: 500 });
-  const [membersResult, invitationsResult, memberEventsResult, activeAssignmentsResult] = await Promise.all([
+  const [membersResult, invitationsResult, memberEventsResult, activeAssignmentsResult, actorProfileResult] = await Promise.all([
     actor!.db.from("company_memberships").select("id,user_id,role,is_active,created_at,profiles!company_memberships_user_id_fkey(display_name,phone,is_active),courier_details!courier_details_membership_id_fkey(employee_code),courier_activity(state,changed_at)").eq("company_id", actor!.companyId).order("created_at", { ascending: true }),
     actor!.db.from("company_invitations").select("id,email,role,status,invited_by,accepted_by,created_at,expires_at,accepted_at").eq("company_id", actor!.companyId).order("created_at", { ascending: false }).limit(100),
     actor!.db.from("company_membership_events").select("id,membership_id,actor_user_id,event_type,details,created_at").eq("company_id", actor!.companyId).order("created_at", { ascending: false }).limit(100),
     actor!.db.from("business_order_assignments").select("courier_membership_id,order_id,business_orders(status)").eq("company_id", actor!.companyId).is("ended_at", null),
+    actor!.db.from("profiles").select("display_name").eq("id", actor!.userId).maybeSingle(),
   ]);
   const error = membersResult.error || invitationsResult.error || memberEventsResult.error || activeAssignmentsResult.error;
   if (error) return NextResponse.json({ error: `No se pudieron cargar los datos administrativos: ${error.message}` }, { status: 500 });
@@ -62,6 +90,12 @@ export async function GET() {
   }
   return NextResponse.json({
     actorUserId: actor!.userId,
+    actor: {
+      id: actor!.userId,
+      email: actor!.email ?? "",
+      displayName: actorProfileResult.data?.display_name ?? "Administrador",
+      role: actor!.role,
+    },
     company,
     members: (membersResult.data ?? []).map((member: any) => ({
       ...member,
@@ -91,32 +125,32 @@ export async function POST(request: NextRequest) {
 
     let deliveryError: string | null = null;
     try {
-      const admin = getSupabaseAdminClient();
-      const siteUrl = process.env.NEXT_PUBLIC_SITE_URL!;
-      let existing = false;
-      for (let page = 1; ; page++) {
-        const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 1000 });
-        if (error) throw error;
-        if (data.users.some((user) => user.email?.toLowerCase() === email)) { existing = true; break; }
-        if (data.users.length < 1000) break;
-      }
-      if (existing) {
-        const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-        const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
-        const publicAuth = createClient<Database>(url, anon, { auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false } });
-        const { error } = await publicAuth.auth.signInWithOtp({ email, options: { emailRedirectTo: siteUrl, shouldCreateUser: false } });
-        if (error) throw error;
-      } else {
-        const { error } = await admin.auth.admin.inviteUserByEmail(email, { redirectTo: siteUrl, data: { logistica_invitation_setup: true } });
-        if (error) throw error;
-      }
-      await admin.rpc("record_invitation_delivery", { p_invitation: invitationId, p_delivered: true });
+      await deliverInvitationEmail(email);
+      await getSupabaseAdminClient().rpc("record_invitation_delivery", { p_invitation: invitationId, p_delivered: true });
     } catch (error) {
       deliveryError = error instanceof Error ? error.message : "No fue posible enviar el correo.";
       try { await getSupabaseAdminClient().rpc("record_invitation_delivery", { p_invitation: invitationId, p_delivered: false }); } catch { /* La invitación no se anuncia como enviada. */ }
       return NextResponse.json({ error: `La invitación quedó marcada como envío fallido y no se notificó como enviada. ${deliveryError}` }, { status: 502 });
     }
     return NextResponse.json({ message: `Se envió un enlace a ${email}. Caduca en una hora.` }, { status: 201 });
+  }
+
+  if (body.action === "resend-invitation" && body.invitationId && uuid.test(body.invitationId)) {
+    const { data: invitation, error: invitationError } = await db.from("company_invitations")
+      .select("id,email,status,expires_at")
+      .eq("id", body.invitationId).eq("company_id", actor!.companyId).maybeSingle();
+    if (invitationError || !invitation) return NextResponse.json({ error: "No se encontró esa invitación." }, { status: 404 });
+    if (invitation.status !== "pending") return NextResponse.json({ error: "La invitación ya no está pendiente." }, { status: 409 });
+    if (Date.parse(invitation.expires_at) <= Date.now()) return NextResponse.json({ error: "La invitación venció. Crea una nueva invitación." }, { status: 409 });
+    try {
+      await deliverInvitationEmail(invitation.email);
+      // Reenvío exitoso: se registra el evento sin modificar la fecha de expiración original.
+      await getSupabaseAdminClient().rpc("record_invitation_delivery", { p_invitation: invitation.id, p_delivered: true });
+    } catch (error) {
+      const deliveryError = error instanceof Error ? error.message : "No fue posible reenviar el correo.";
+      return NextResponse.json({ error: `No se pudo reenviar la invitación. ${deliveryError}` }, { status: 502 });
+    }
+    return NextResponse.json({ message: `Se reenvió el enlace a ${invitation.email}.` });
   }
 
   if (body.action === "revoke-invitation" && body.invitationId && uuid.test(body.invitationId)) {

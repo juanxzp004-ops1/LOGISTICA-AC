@@ -1,0 +1,1370 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Panel de gestión de equipo de LOGÍSTICA A&C — prototipo interactivo autocontenido.">
+  <meta name="color-scheme" content="light">
+  <title>LOGÍSTICA A&C | Gestión de Equipo</title>
+
+  <!-- Tailwind CSS CDN (para este prototipo autocontenido) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Configuración de la fuente Inter y marca (solo si Tailwind cargó) -->
+  <script>
+    if (typeof tailwind !== 'undefined') {
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ['Inter', 'ui-sans-serif', 'system-ui', 'Segoe UI', 'Roboto', 'Helvetica Neue', 'Arial', 'sans-serif'],
+            },
+            colors: {
+              navy: '#0B192C',
+            },
+          },
+        },
+      };
+    }
+  </script>
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <style>
+    /* ============================================================
+       1. Base y accesibilidad
+       ============================================================ */
+    :root {
+      --brand-navy: #0B192C;
+      --brand-orange: #EA580C;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      scroll-padding-top: 5rem; /* compensa la barra superior fija */
+    }
+
+    body {
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+    }
+
+    ::selection {
+      background: #ffedd5;
+      color: #431407;
+    }
+
+    /* Foco de teclado consistente para enlaces y botones */
+    a:focus-visible,
+    button:focus-visible,
+    [role="button"]:focus-visible {
+      outline: 2px solid #fb923c;
+      outline-offset: 2px;
+    }
+
+    /* ============================================================
+       2. Subrayado animado de los enlaces de navegación (escritorio)
+       ============================================================ */
+    .nav-link {
+      position: relative;
+    }
+    .nav-link::after {
+      content: '';
+      position: absolute;
+      left: 12px;
+      right: 12px;
+      bottom: 0;
+      height: 2px;
+      border-radius: 9999px;
+      background: #f97316;
+      transform: scaleX(0);
+      opacity: 0;
+      transition: transform 0.3s ease-out, opacity 0.3s ease-out;
+    }
+    .nav-link:hover::after,
+    .nav-link:focus-visible::after,
+    .nav-link.nav-active::after {
+      transform: scaleX(1);
+      opacity: 1;
+    }
+    .nav-link.nav-active {
+      color: #ffffff;
+    }
+
+    /* Estado activo del menú móvil (sin desplazamiento de texto) */
+    .mobile-nav-link.nav-active {
+      color: #ffffff;
+      background: rgba(249, 115, 22, 0.16);
+      border-left-color: #f97316;
+    }
+
+    /* ============================================================
+       3. Diálogos nativos (<dialog>)
+       ============================================================ */
+    dialog.app-dialog {
+      padding: 0;
+      border: 0;
+      max-width: none;
+      max-height: none;
+      background: transparent;
+    }
+    dialog.app-dialog::backdrop {
+      background: rgba(11, 25, 44, 0.58);
+      backdrop-filter: blur(3px);
+    }
+    dialog.app-dialog[open] .dialog-panel {
+      animation: dialog-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+    #sessionDialog::backdrop {
+      background: #0B192C;
+    }
+    #sessionDialog[open] > div {
+      animation: fade-in 0.25s ease-out;
+    }
+
+    /* ============================================================
+       4. Animaciones y efectos
+       ============================================================ */
+    @keyframes fade-in {
+      from { opacity: 0; }
+      to   { opacity: 1; }
+    }
+    @keyframes dialog-in {
+      from { opacity: 0; transform: translateY(8px) scale(0.98); }
+      to   { opacity: 1; transform: none; }
+    }
+    @keyframes toast-in {
+      from { opacity: 0; transform: translateY(-8px); }
+      to   { opacity: 1; transform: none; }
+    }
+    @keyframes row-flash {
+      0%   { background-color: #fff7ed; }
+      100% { background-color: transparent; }
+    }
+    @keyframes badge-pulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(249, 115, 22, 0.45); }
+      50%      { box-shadow: 0 0 0 4px rgba(249, 115, 22, 0); }
+    }
+    @keyframes invite-glow {
+      0%   { box-shadow: inset 0 0 0 0 rgba(234, 88, 12, 0); background-color: #ffffff; }
+      25%  { box-shadow: inset 0 0 0 2px rgba(234, 88, 12, 0.65); background-color: #fff7ed; }
+      100% { box-shadow: inset 0 0 0 0 rgba(234, 88, 12, 0); background-color: #ffffff; }
+    }
+
+    .toast {
+      animation: toast-in 0.25s ease-out;
+    }
+    .toast-out {
+      opacity: 0;
+      transform: translateY(-8px);
+      transition: opacity 0.2s ease-out, transform 0.2s ease-out;
+    }
+    .row-flash {
+      animation: row-flash 0.9s ease-out;
+    }
+    .badge-pulse {
+      animation: badge-pulse 2.4s ease-in-out infinite;
+    }
+    .attention-highlight {
+      animation: invite-glow 1.5s ease-out;
+    }
+
+    /* Respetar la preferencia del usuario de reducir movimiento */
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+  </style>
+</head>
+
+<body class="flex min-h-screen flex-col bg-slate-50 font-sans text-slate-900 antialiased">
+
+  <!-- Enlace de salto para teclado -->
+  <a href="#contenido-principal" data-action="skip-to-content"
+     class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-lg focus:bg-orange-600 focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white">
+    Saltar al contenido
+  </a>
+
+  <!-- ==================== BARRA SUPERIOR ==================== -->
+  <header class="sticky top-0 z-40 bg-[#0B192C] text-white shadow-lg shadow-slate-950/10">
+    <div class="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-3 sm:px-6">
+
+      <!-- Logo & marca -->
+      <div class="flex items-center gap-3">
+        <div class="flex items-center justify-center rounded bg-orange-600 px-2.5 py-1.5 text-lg font-black tracking-wider text-white shadow-sm shadow-orange-950/40">
+          A&amp;C
+        </div>
+        <div class="leading-tight">
+          <p class="text-[13px] font-bold uppercase tracking-wide sm:text-sm">LOGÍSTICA A&amp;C</p>
+          <p class="hidden text-[10px] font-medium tracking-widest text-slate-400 uppercase sm:block">CONEXIÓN EXACTA, ENTREGA PERFECTA</p>
+        </div>
+      </div>
+
+      <!-- Enlaces de navegación (escritorio) -->
+      <nav class="hidden h-16 items-center gap-1 text-sm font-medium lg:flex" aria-label="Navegación principal">
+        <a href="#dashboard" data-action="nav" data-section="dashboard" data-label="Dashboard" data-nav-link
+           class="nav-link flex h-16 items-center px-3 text-slate-300 transition-all duration-300 ease-out hover:bg-white/[0.05] hover:text-white">Dashboard</a>
+        <a href="#pedidos" data-action="nav" data-section="pedidos" data-label="Pedidos" data-nav-link
+           class="nav-link flex h-16 items-center px-3 text-slate-300 transition-all duration-300 ease-out hover:bg-white/[0.05] hover:text-white">Pedidos</a>
+        <a href="#equipo" data-action="nav" data-section="equipo" data-label="Equipo & Gestión" data-nav-link aria-current="page"
+           class="nav-link nav-active flex h-16 items-center px-3 text-slate-300 transition-all duration-300 ease-out hover:bg-white/[0.05] hover:text-white">Equipo &amp; Gestión</a>
+        <a href="#clientes" data-action="nav" data-section="clientes" data-label="Clientes" data-nav-link
+           class="nav-link flex h-16 items-center px-3 text-slate-300 transition-all duration-300 ease-out hover:bg-white/[0.05] hover:text-white">Clientes</a>
+        <a href="#reportes" data-action="nav" data-section="reportes" data-label="Reportes" data-nav-link
+           class="nav-link flex h-16 items-center px-3 text-slate-300 transition-all duration-300 ease-out hover:bg-white/[0.05] hover:text-white">Reportes</a>
+      </nav>
+
+      <!-- Acciones de usuario -->
+      <div class="flex items-center gap-1 sm:gap-2">
+
+        <!-- Notificaciones -->
+        <div class="relative" data-popover="notifications">
+          <button type="button" id="notificationsBtn" data-action="toggle-notifications"
+                  aria-expanded="false" aria-haspopup="true" aria-controls="notificationsPanel" aria-label="Notificaciones"
+                  class="group relative rounded-full p-2 text-slate-300 transition-all duration-300 ease-out hover:-translate-y-0.5 hover:bg-white/10 hover:text-white hover:shadow-[0_0_18px_rgba(255,255,255,0.08)]">
+            <i data-lucide="bell" class="h-5 w-5 transition-transform duration-300 ease-out group-hover:rotate-12 group-hover:scale-105"></i>
+            <span id="notificationBadge" class="badge-pulse absolute -right-0.5 -top-0.5 hidden min-w-[1.15rem] items-center justify-center rounded-full bg-orange-500 px-1 py-0.5 text-[10px] font-bold leading-none text-white ring-2 ring-[#0B192C]">0</span>
+          </button>
+
+          <!-- Panel de notificaciones -->
+          <div id="notificationsPanel" role="region" aria-label="Notificaciones"
+               class="fixed right-3 top-[4.5rem] z-50 hidden w-[min(22rem,calc(100vw-1.5rem))] overflow-hidden rounded-2xl border border-slate-200 bg-white text-slate-900 shadow-2xl shadow-slate-950/20 sm:absolute sm:right-0 sm:top-full sm:mt-3 sm:w-80">
+            <div class="flex items-center justify-between border-b border-slate-100 px-4 py-3.5">
+              <div>
+                <p class="text-sm font-bold">Notificaciones</p>
+                <p id="unreadSummary" class="text-[11px] text-slate-500">0 sin leer</p>
+              </div>
+              <button type="button" data-action="close-notifications" aria-label="Cerrar notificaciones"
+                      class="rounded-lg p-1.5 text-slate-400 transition-all duration-300 ease-out hover:-translate-y-0.5 hover:bg-slate-100 hover:text-slate-700">
+                <i data-lucide="x" class="h-4 w-4"></i>
+              </button>
+            </div>
+            <div id="notificationsList" class="max-h-80 overflow-y-auto p-2"></div>
+            <div class="border-t border-slate-100 p-2">
+              <button type="button" data-action="mark-all-read"
+                      class="flex w-full items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-orange-600 transition-all duration-300 ease-out hover:-translate-y-0.5 hover:bg-orange-50">
+                <i data-lucide="check-check" class="h-4 w-4"></i>
+                Marcar todas como leídas
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <span class="hidden h-8 w-px bg-white/10 sm:block" aria-hidden="true"></span>
+
+        <!-- Perfil / usuario -->
+        <div class="relative" data-popover="profile">
+          <button type="button" id="profileBtn" data-action="toggle-profile"
+                  aria-expanded="false" aria-haspopup="true" aria-controls="profilePanel" aria-label="Abrir menú de usuario"
+                  class="group flex items-center gap-2.5 rounded-full p-1.5 pr-1.5 text-left transition-all duration-300 ease-out hover:-translate-y-0.5 hover:bg-white/[0.06] xl:pr-2.5">
+            <span class="flex h-8 w-8 items-center justify-center rounded-full bg-orange-100 text-xs font-bold text-orange-700 ring-1 ring-orange-300 transition-all duration-300 ease-out group-hover:ring-2 group-hover:ring-orange-400">AD</span>
+            <span class="hidden text-left leading-tight xl:block">
+              <span class="block text-xs font-semibold text-white">Administrador</span>
+              <span class="block text-[10px] text-slate-400">admin@logistica-ac.com</span>
+            </span>
+            <span id="profileChevronWrap" class="hidden transition-transform duration-300 ease-out xl:block">
+              <i data-lucide="chevron-down" class="h-3.5 w-3.5 text-slate-400 group-hover:text-slate-200"></i>
+            </span>
+          </button>
+
+          <!-- Menú de perfil -->
+          <div id="profilePanel" role="region" aria-label="Menú de usuario"
+               class="fixed right-3 top-[4.5rem] z-50 hidden w-[min(18rem,calc(100vw-1.5rem))] overflow-hidden rounded-2xl border border-slate-200 bg-white text-slate-900 shadow-2xl shadow-slate-950/20 sm:absolute sm:right-0 sm:top-full sm:mt-3">
+            <div class="flex items-center gap-3 border-b border-slate-100 px-4 py-3.5">
+              <span class="flex h-10 w-10 items-center justify-center rounded-full bg-orange-100 text-xs font-bold text-orange-700">AD</span>
+              <div class="min-w-0">
+                <p class="truncate text-sm font-bold text-slate-900">Administrador</p>
+                <p class="truncate text-xs text-slate-500">admin@logistica-ac.com</p>
+              </div>
+            </div>
+            <div class="p-1.5">
+              <button type="button" data-action="profile-action" data-profile-action="perfil"
+                      class="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm text-slate-700 transition-colors duration-200 hover:bg-slate-50">
+                <i data-lucide="user" class="h-4 w-4 text-slate-400"></i> Ver perfil
+              </button>
+              <button type="button" data-action="profile-action" data-profile-action="preferencias"
+                      class="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm text-slate-700 transition-colors duration-200 hover:bg-slate-50">
+                <i data-lucide="settings" class="h-4 w-4 text-slate-400"></i> Preferencias
+              </button>
+              <button type="button" data-action="profile-action" data-profile-action="ayuda"
+                      class="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm text-slate-700 transition-colors duration-200 hover:bg-slate-50">
+                <i data-lucide="help-circle" class="h-4 w-4 text-slate-400"></i> Centro de ayuda
+              </button>
+            </div>
+            <div class="border-t border-slate-100 px-4 py-2.5">
+              <p class="text-[11px] text-slate-400">Rol: <span class="font-semibold text-slate-600">Propietario</span></p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Cerrar sesión -->
+        <button type="button" data-action="open-logout" aria-label="Cerrar sesión"
+                class="group flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800/80 px-2 py-1.5 text-xs font-semibold text-slate-200 transition-all duration-300 ease-out hover:-translate-y-0.5 hover:border-red-400/40 hover:bg-red-500/10 hover:text-red-100 hover:shadow-[0_8px_20px_-8px_rgba(239,68,68,0.5)] sm:px-3">
+          <i data-lucide="log-out" class="h-3.5 w-3.5 transition-transform duration-300 ease-out group-hover:-translate-x-0.5"></i>
+          <span class="hidden xl:inline">Cerrar sesión</span>
+        </button>
+
+        <!-- Botón de menú móvil -->
+        <button type="button" id="mobileMenuBtn" data-action="toggle-mobile-menu"
+                aria-expanded="false" aria-controls="mobileMenu" aria-label="Abrir menú"
+                class="rounded-lg p-2 text-slate-300 transition-all duration-300 ease-out hover:-translate-y-0.5 hover:bg-white/10 hover:text-white lg:hidden">
+          <i data-lucide="menu" class="h-5 w-5"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- Menú de navegación móvil -->
+    <div id="mobileMenu" class="hidden border-t border-white/10 bg-[#0B192C] lg:hidden">
+      <nav class="mx-auto flex max-w-7xl flex-col gap-1 px-3 py-3 sm:px-6" aria-label="Navegación móvil">
+        <a href="#dashboard" data-action="nav" data-section="dashboard" data-label="Dashboard" data-nav-link
+           class="mobile-nav-link rounded-lg border-l-[3px] border-transparent px-3 py-2.5 text-sm font-medium text-slate-300 transition-all duration-300 ease-out hover:bg-white/[0.06] hover:text-white">Dashboard</a>
+        <a href="#pedidos" data-action="nav" data-section="pedidos" data-label="Pedidos" data-nav-link
+           class="mobile-nav-link rounded-lg border-l-[3px] border-transparent px-3 py-2.5 text-sm font-medium text-slate-300 transition-all duration-300 ease-out hover:bg-white/[0.06] hover:text-white">Pedidos</a>
+        <a href="#equipo" data-action="nav" data-section="equipo" data-label="Equipo & Gestión" data-nav-link aria-current="page"
+           class="mobile-nav-link nav-active rounded-lg border-l-[3px] border-transparent px-3 py-2.5 text-sm font-medium text-slate-300 transition-all duration-300 ease-out hover:bg-white/[0.06] hover:text-white">Equipo &amp; Gestión</a>
+        <a href="#clientes" data-action="nav" data-section="clientes" data-label="Clientes" data-nav-link
+           class="mobile-nav-link rounded-lg border-l-[3px] border-transparent px-3 py-2.5 text-sm font-medium text-slate-300 transition-all duration-300 ease-out hover:bg-white/[0.06] hover:text-white">Clientes</a>
+        <a href="#reportes" data-action="nav" data-section="reportes" data-label="Reportes" data-nav-link
+           class="mobile-nav-link rounded-lg border-l-[3px] border-transparent px-3 py-2.5 text-sm font-medium text-slate-300 transition-all duration-300 ease-out hover:bg-white/[0.06] hover:text-white">Reportes</a>
+      </nav>
+      <div class="border-t border-white/10 px-3 py-3 sm:px-6">
+        <p class="text-[11px] text-slate-400">Sesión iniciada como</p>
+        <p class="text-sm font-semibold text-white">Administrador</p>
+        <p class="text-xs text-slate-400">admin@logistica-ac.com</p>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== CONTENIDO PRINCIPAL ==================== -->
+  <main id="contenido-principal" tabindex="-1" class="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
+
+    <!-- Migas de pan y encabezado de página -->
+    <div class="mb-8 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+      <div>
+        <nav class="mb-2 flex items-center space-x-2 text-xs font-semibold uppercase tracking-wider text-orange-600">
+          <span>Administración</span>
+          <i data-lucide="chevron-right" class="h-3 w-3 text-slate-400"></i>
+          <span class="text-slate-500">Equipo de la empresa</span>
+        </nav>
+        <h2 class="text-3xl font-extrabold tracking-tight text-slate-900">Equipo de la empresa</h2>
+        <p class="mt-1 text-sm text-slate-500">Invita y administra a los integrantes y colaboradores de tu empresa.</p>
+      </div>
+      <div>
+        <button type="button" data-action="focus-invite"
+                class="group inline-flex items-center gap-2 rounded-xl bg-orange-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm shadow-orange-600/20 transition-all duration-300 ease-out hover:-translate-y-0.5 hover:bg-orange-700 hover:shadow-md hover:shadow-orange-600/30 active:translate-y-0">
+          <i data-lucide="user-plus" class="h-4 w-4 transition-transform duration-300 ease-out group-hover:scale-110"></i>
+          <span>Invitar Miembro</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="space-y-6">
+
+      <!-- ==================== TARJETA 1: INFORMACIÓN DE LA EMPRESA ==================== -->
+      <section class="rounded-2xl border border-slate-100 bg-white p-6 shadow-sm md:p-8">
+        <div class="mb-4 flex items-center space-x-2 text-xs font-bold uppercase tracking-wider text-orange-600">
+          <i data-lucide="building-2" class="h-4 w-4"></i>
+          <span>Empresa</span>
+        </div>
+
+        <div class="grid grid-cols-1 gap-6 md:grid-cols-3 md:divide-x md:divide-slate-100">
+          <!-- Col 1: Nombre -->
+          <div class="space-y-1">
+            <h3 class="text-xl font-bold text-slate-900">LOGÍSTICA A&amp;C</h3>
+            <div class="inline-flex items-center gap-1.5 text-xs text-slate-500">
+              <i data-lucide="alert-circle" class="h-3.5 w-3.5 text-amber-500"></i>
+              <span>Razón social no registrada</span>
+            </div>
+          </div>
+
+          <!-- Col 2: Propietario / Estado -->
+          <div class="space-y-2 md:pl-6">
+            <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Propietario / Administrador</p>
+            <div class="flex items-center gap-2.5">
+              <div class="text-sm font-semibold text-slate-800">Propietario</div>
+              <span class="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700">
+                <span class="mr-1.5 h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
+                Activa
+              </span>
+            </div>
+          </div>
+
+          <!-- Col 3: Fecha de creación -->
+          <div class="space-y-2 md:pl-6">
+            <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Fecha de Creación</p>
+            <div class="flex items-center gap-2">
+              <i data-lucide="calendar" class="h-4 w-4 text-slate-400"></i>
+              <span class="text-sm font-semibold text-slate-800">22/11/2026</span>
+            </div>
+            <p class="text-xs text-slate-400">Última actualización: Hace 2 días</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TARJETA 2: INVITACIONES Y GESTIÓN ==================== -->
+      <section class="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm">
+
+        <!-- Formulario de invitación -->
+        <div id="inviteSection" class="scroll-mt-24 border-b border-slate-100 p-6 md:p-8">
+          <div class="mb-3 flex items-center space-x-2 text-xs font-bold uppercase tracking-wider text-orange-600">
+            <i data-lucide="mail" class="h-4 w-4"></i>
+            <span>Invitaciones</span>
+          </div>
+          <h3 class="text-lg font-bold text-slate-900">Invitar a una persona</h3>
+          <p class="mb-6 mt-1 text-xs text-slate-500">El enlace de invitación se enviará al correo verificado y caducará en 1 hora.</p>
+
+          <form id="inviteForm" data-form-action="invite" novalidate class="grid grid-cols-1 items-end gap-4 md:grid-cols-12">
+            <!-- Correo -->
+            <div class="space-y-1.5 md:col-span-6">
+              <label for="email" class="block text-xs font-semibold text-slate-700">Correo electrónico</label>
+              <div class="relative">
+                <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400">
+                  <i data-lucide="at-sign" class="h-4 w-4"></i>
+                </div>
+                <input type="email" id="email" name="email" placeholder="ejemplo@correo.com" autocomplete="email" inputmode="email" maxlength="254"
+                       aria-describedby="emailError"
+                       class="block w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm text-slate-900 placeholder-slate-400 transition-all focus:border-orange-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20">
+              </div>
+              <p id="emailError" class="hidden text-xs font-medium text-red-600" role="alert"></p>
+            </div>
+
+            <!-- Rol -->
+            <div class="space-y-1.5 md:col-span-3">
+              <label for="role" class="block text-xs font-semibold text-slate-700">Rol en la empresa</label>
+              <div class="relative">
+                <select id="role" name="role" aria-describedby="roleError"
+                        class="block w-full cursor-pointer appearance-none rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-3.5 pr-10 text-sm text-slate-700 transition-all focus:border-orange-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20">
+                  <option value="domiciliario">Domiciliario</option>
+                  <option value="operador">Operador</option>
+                  <option value="administrador">Administrador</option>
+                </select>
+                <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3.5 text-slate-400">
+                  <i data-lucide="chevron-down" class="h-4 w-4"></i>
+                </div>
+              </div>
+              <p id="roleError" class="hidden text-xs font-medium text-red-600" role="alert"></p>
+            </div>
+
+            <!-- Enviar -->
+            <div class="md:col-span-3">
+              <button type="submit"
+                      class="group inline-flex w-full items-center justify-center gap-2 rounded-xl bg-orange-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm shadow-orange-600/20 transition-all duration-300 ease-out hover:-translate-y-0.5 hover:bg-orange-700 hover:shadow-md hover:shadow-orange-600/30 active:translate-y-0">
+                <i data-lucide="send" class="h-4 w-4 transition-transform duration-300 ease-out group-hover:translate-x-0.5"></i>
+                <span>Enviar invitación</span>
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Encabezado de la tabla -->
+        <div class="flex flex-col gap-2 border-b border-slate-100 px-6 py-4 sm:flex-row sm:items-center sm:justify-between md:px-8">
+          <div>
+            <h3 class="text-sm font-bold text-slate-900">Miembros e invitaciones</h3>
+            <p class="mt-0.5 text-xs text-slate-500">Gestiona roles, reenvía o cancela invitaciones.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <span id="memberCount" class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-1 font-semibold text-slate-600">2 miembros</span>
+            <span id="pendingCount" class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-1 font-semibold text-amber-700">1 pendiente</span>
+          </div>
+        </div>
+
+        <!-- Tabla de equipo -->
+        <div class="overflow-x-auto">
+          <table class="w-full min-w-[680px] border-collapse text-left" aria-label="Miembros del equipo e invitaciones">
+            <thead>
+              <tr class="border-b border-slate-100 bg-slate-50/70 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                <th class="px-6 py-3 md:px-8">Usuario / Correo</th>
+                <th class="px-6 py-3">Rol</th>
+                <th class="px-6 py-3">Estado</th>
+                <th class="px-6 py-3">Fecha</th>
+                <th class="px-6 py-3 text-right md:px-8">Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="teamBody" class="divide-y divide-slate-50 text-sm"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- ==================== PIE DE PÁGINA ==================== -->
+  <footer class="mt-auto border-t border-slate-100 bg-white py-4">
+    <div class="mx-auto flex max-w-7xl flex-col items-center justify-between px-4 text-xs text-slate-400 sm:flex-row sm:px-6 lg:px-8">
+      <p>&copy; 2026 LOGÍSTICA A&amp;C. Todos los derechos reservados.</p>
+      <div class="mt-2 flex gap-4 sm:mt-0">
+        <a href="#soporte" data-action="footer-link" data-footer-action="soporte"
+           class="transition-all duration-300 ease-out hover:-translate-y-0.5 hover:text-orange-600">Soporte</a>
+        <a href="#terminos" data-action="footer-link" data-footer-action="terminos"
+           class="transition-all duration-300 ease-out hover:-translate-y-0.5 hover:text-orange-600">Términos y Condiciones</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ==================== ZONA DE AVISOS (TOASTS) ==================== -->
+  <div id="toastRegion" aria-live="polite"
+       class="pointer-events-none fixed right-4 top-20 z-[90] flex w-[min(22rem,calc(100vw-2rem))] flex-col gap-3 sm:right-6"></div>
+
+  <!-- ==================== DIAGNÓSTICO DE BOTONES ==================== -->
+  <div class="fixed bottom-5 right-4 z-50 flex flex-col items-end gap-3 sm:bottom-6 sm:right-6" data-popover="diagnostics">
+    <div id="diagnosticPanel" role="region" aria-label="Diagnóstico de botones"
+         class="hidden w-[min(21rem,calc(100vw-2rem))] rounded-2xl border border-slate-200 bg-white text-slate-900 shadow-2xl shadow-slate-950/15">
+      <div class="flex items-center justify-between border-b border-slate-100 px-4 py-3">
+        <div class="flex items-center gap-2">
+          <i data-lucide="activity" class="h-4 w-4 text-orange-600"></i>
+          <p class="text-sm font-bold">Prueba de botones</p>
+        </div>
+        <button type="button" data-action="close-diagnostics" aria-label="Cerrar diagnóstico"
+                class="rounded-lg p-1.5 text-slate-400 transition-all duration-300 ease-out hover:-translate-y-0.5 hover:bg-slate-100 hover:text-slate-700">
+          <i data-lucide="x" class="h-4 w-4"></i>
+        </button>
+      </div>
+      <div class="px-4 py-3.5">
+        <div id="diagnosticResult" aria-live="polite"></div>
+        <button type="button" data-action="run-diagnostics"
+                class="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 transition-all duration-300 ease-out hover:-translate-y-0.5 hover:border-orange-200 hover:bg-orange-50 hover:text-orange-700">
+          <i data-lucide="refresh-cw" class="h-3.5 w-3.5"></i> Volver a probar
+        </button>
+        <p class="mt-2 text-[11px] leading-relaxed text-slate-400">Los cambios se reinician al recargar la página. Incluye controles de paneles y modales ocultos.</p>
+      </div>
+    </div>
+
+    <button type="button" id="diagnosticsBtn" data-action="run-diagnostics" aria-expanded="false" aria-controls="diagnosticPanel"
+            class="group inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white/95 px-4 py-2.5 text-xs font-semibold text-slate-700 shadow-lg shadow-slate-900/10 transition-all duration-300 ease-out hover:-translate-y-0.5 hover:border-orange-300 hover:text-orange-700 hover:shadow-xl">
+      <i data-lucide="flask-conical" class="h-4 w-4 text-orange-600 transition-transform duration-300 ease-out group-hover:scale-110"></i>
+      <span class="hidden sm:inline">Prueba de botones</span>
+      <span id="diagnosticsSummary" class="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700">—</span>
+    </button>
+  </div>
+
+  <!-- ==================== DIÁLOGO: GESTIONAR MIEMBRO ==================== -->
+  <dialog id="memberDialog" class="app-dialog m-auto w-[min(32rem,calc(100vw-1.5rem))] max-h-[90vh] overflow-y-auto rounded-2xl bg-white text-slate-900 shadow-2xl">
+    <div class="dialog-panel">
+      <div class="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+        <div class="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-orange-600">
+          <i data-lucide="settings-2" class="h-4 w-4"></i>
+          <span>Gestionar miembro</span>
+        </div>
+        <button type="button" data-action="close-member-modal" aria-label="Cerrar"
+                class="rounded-lg p-1.5 text-slate-400 transition-all duration-300 ease-out hover:-translate-y-0.5 hover:bg-slate-100 hover:text-slate-700">
+          <i data-lucide="x" class="h-5 w-5"></i>
+        </button>
+      </div>
+
+      <div class="px-5 py-5">
+        <div class="flex items-center gap-3">
+          <span id="memberDialogAvatar" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-orange-50 text-orange-600">
+            <i data-lucide="shield-check" class="h-5 w-5"></i>
+          </span>
+          <div class="min-w-0">
+            <p id="memberDialogEmail" class="truncate text-sm font-bold text-slate-900">correo@ejemplo.com</p>
+            <p class="text-xs text-slate-500"><span id="memberDialogStatus"></span> · Miembro desde <span id="memberDialogDate"></span></p>
+          </div>
+        </div>
+
+        <form id="memberForm" data-form-action="member-edit" novalidate class="mt-5 space-y-4">
+          <div class="space-y-1.5">
+            <label for="memberRoleSelect" class="block text-xs font-semibold text-slate-700">Rol en la empresa</label>
+            <select id="memberRoleSelect" name="memberRole" aria-describedby="memberRoleError"
+                    class="block w-full cursor-pointer appearance-none rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 pr-10 text-sm text-slate-700 transition-all focus:border-orange-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20"></select>
+            <p id="memberRoleError" class="hidden text-xs font-medium text-red-600" role="alert">Selecciona un rol válido.</p>
+          </div>
+
+          <div class="flex items-start gap-2 rounded-xl bg-sky-50 px-3.5 py-3 text-xs text-sky-700">
+            <i data-lucide="info" class="mt-0.5 h-4 w-4 shrink-0"></i>
+            <span>Los cambios de rol se reflejan de inmediato en la tabla. Esta acción es una simulación local.</span>
+          </div>
+
+          <div class="flex items-center justify-end gap-2 pt-1">
+            <button type="button" data-action="close-member-modal"
+                    class="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600 transition-all duration-300 ease-out hover:-translate-y-0.5 hover:bg-slate-50">Cancelar</button>
+            <button type="submit"
+                    class="rounded-xl bg-orange-600 px-4 py-2.5 text-sm font-semibold text-white transition-all duration-300 ease-out hover:-translate-y-0.5 hover:bg-orange-700 hover:shadow-md">Guardar cambios</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- ==================== DIÁLOGO: CONFIRMACIÓN ==================== -->
+  <dialog id="confirmDialog" class="app-dialog m-auto w-[min(24rem,calc(100vw-1.5rem))] rounded-2xl bg-white text-slate-900 shadow-2xl">
+    <div class="dialog-panel px-5 py-5">
+      <div class="flex items-start gap-3">
+        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-amber-50 text-amber-600">
+          <i data-lucide="alert-triangle" class="h-5 w-5"></i>
+        </span>
+        <div class="min-w-0">
+          <h3 id="confirmTitle" class="text-base font-bold text-slate-900">¿Estás seguro?</h3>
+          <p id="confirmMessage" class="mt-1 text-sm text-slate-500">Mensaje de confirmación.</p>
+        </div>
+      </div>
+      <div class="mt-5 flex items-center justify-end gap-2">
+        <button type="button" id="confirmCancelBtn" data-action="close-confirm"
+                class="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600 transition-all duration-300 ease-out hover:-translate-y-0.5 hover:bg-slate-50">Cancelar</button>
+        <button type="button" id="confirmActionBtn" data-action="confirm-action"
+                class="rounded-xl bg-red-600 px-4 py-2.5 text-sm font-semibold text-white transition-all duration-300 ease-out hover:-translate-y-0.5 hover:bg-red-700 hover:shadow-md">Confirmar</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- ==================== DIÁLOGO: SESIÓN CERRADA ==================== -->
+  <dialog id="sessionDialog" class="app-dialog m-0 h-dvh w-screen max-h-none max-w-none bg-transparent p-0 text-white">
+    <div class="flex h-full w-full flex-col items-center justify-center bg-[#0B192C] px-6 text-center">
+      <div class="flex h-14 w-14 items-center justify-center rounded-2xl bg-orange-600/20 text-orange-400 ring-1 ring-orange-500/30">
+        <i data-lucide="lock" class="h-6 w-6"></i>
+      </div>
+      <h2 class="mt-5 text-2xl font-extrabold tracking-tight">Sesión cerrada</h2>
+      <p class="mt-2 max-w-sm text-sm text-slate-400">Tu sesión de demostración se cerró de forma segura. Vuelve a iniciar sesión para continuar.</p>
+      <button type="button" id="sessionLoginBtn" data-action="demo-login"
+              class="mt-7 inline-flex items-center gap-2 rounded-xl bg-orange-600 px-5 py-3 text-sm font-semibold text-white transition-all duration-300 ease-out hover:-translate-y-0.5 hover:bg-orange-700 hover:shadow-lg">
+        <i data-lucide="log-in" class="h-4 w-4"></i> Volver a iniciar sesión
+      </button>
+      <p class="mt-6 text-[11px] uppercase tracking-widest text-slate-500">LOGÍSTICA A&amp;C · Demo local</p>
+    </div>
+  </dialog>
+
+  <noscript>
+    <div class="fixed inset-0 z-[100] flex items-center justify-center bg-white p-6 text-center">
+      <p class="text-slate-700">Esta demostración requiere JavaScript. Actívalo para ver la funcionalidad completa.</p>
+    </div>
+  </noscript>
+
+  <script>
+    'use strict';
+
+    /* ============================================================
+       Datos y estado inicial
+       ============================================================ */
+    const ROLE_META = {
+      propietario:   { label: 'Propietario',   badge: 'border-slate-200 bg-orange-50 text-orange-700', icon: 'shield-check' },
+      administrador: { label: 'Administrador', badge: 'border-sky-200 bg-sky-50 text-sky-700',         icon: 'shield' },
+      operador:      { label: 'Operador',      badge: 'border-violet-200 bg-violet-50 text-violet-700', icon: 'clipboard-list' },
+      domiciliario:  { label: 'Domiciliario',  badge: 'border-slate-200 bg-slate-100 text-slate-700',  icon: 'user' },
+    };
+
+    const STATUS_META = {
+      active:  { label: 'Activo',    classes: 'border-emerald-100 bg-emerald-50 text-emerald-700', dot: 'bg-emerald-500' },
+      pending: { label: 'Pendiente', classes: 'border-amber-100 bg-amber-50 text-amber-700',       dot: 'bg-amber-500' },
+    };
+
+    const AVATAR_TONE = {
+      slate:  'bg-slate-100 text-slate-600',
+      orange: 'bg-orange-50 text-orange-600',
+      amber:  'bg-amber-50 text-amber-600',
+    };
+
+    const NOTIFICATION_TONES = {
+      orange:  'bg-orange-50 text-orange-600',
+      sky:     'bg-sky-50 text-sky-600',
+      emerald: 'bg-emerald-50 text-emerald-600',
+    };
+
+    let team = [
+      { id: 'm-courier',  email: 'juanxzp004+courier@gmail.com', role: 'domiciliario',  state: 'active',  dateLabel: '22/11/2026',  isOwner: false, avatarIcon: 'user',        avatarTone: 'slate',  resendCount: 0 },
+      { id: 'm-owner',    email: 'soporte@logistica-ac.com',     role: 'propietario',   state: 'active',  dateLabel: '22/11/2026',  isOwner: true,  avatarIcon: 'shield-check', avatarTone: 'orange', resendCount: 0 },
+      { id: 'i-invitado', email: 'invitado@logistica-ac.com',    role: 'domiciliario',  state: 'pending', dateLabel: 'Hace 15 min', isOwner: false, avatarIcon: 'clock',        avatarTone: 'amber',  resendCount: 0 },
+    ];
+
+    let notifications = [
+      { id: 'n1', icon: 'user-plus',   tone: 'orange',  title: 'Invitación aceptada',             body: 'juanxzp004+courier@gmail.com se unió como Domiciliario.', time: 'Hace 5 min',  read: false },
+      { id: 'n2', icon: 'package',     tone: 'sky',     title: 'Pedido pendiente de asignación',  body: 'El pedido de Cliente La Candelaria espera un domiciliario.', time: 'Hace 20 min', read: false },
+      { id: 'n3', icon: 'shield-check', tone: 'emerald', title: 'Rol actualizado',                 body: 'soporte@logistica-ac.com tiene el rol de Propietario.', time: 'Hace 1 h',     read: true },
+    ];
+
+    let activeMemberId = null;
+    let pendingConfirm = null;
+
+    /* ============================================================
+       Utilidades
+       ============================================================ */
+    const $ = (sel, root = document) => root.querySelector(sel);
+    const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+    const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const scrollBehavior = () => (prefersReducedMotion() ? 'auto' : 'smooth');
+    const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => (
+      { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
+    ));
+    const renderIcons = () => { if (window.lucide && typeof lucide.createIcons === 'function') lucide.createIcons(); };
+
+    /* ============================================================
+       Sistema de avisos (toasts)
+       ============================================================ */
+    const TOAST_META = {
+      success: { icon: 'check-circle-2', classes: 'bg-emerald-500' },
+      error:   { icon: 'alert-circle',   classes: 'bg-red-500' },
+      info:    { icon: 'info',           classes: 'bg-sky-500' },
+    };
+
+    function showToast({ title, message, tone = 'success' }) {
+      const region = $('#toastRegion');
+      if (!region) return;
+      const meta = TOAST_META[tone] || TOAST_META.info;
+      const toast = document.createElement('div');
+      toast.className = 'toast pointer-events-auto flex items-start gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-lg shadow-slate-900/10';
+      toast.setAttribute('role', tone === 'error' ? 'alert' : 'status');
+      toast.innerHTML = `
+        <span class="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-white ${meta.classes}">
+          <i data-lucide="${meta.icon}" class="h-4 w-4"></i>
+        </span>
+        <div class="min-w-0 flex-1">
+          ${title ? `<p class="text-sm font-semibold text-slate-900">${escapeHtml(title)}</p>` : ''}
+          ${message ? `<p class="mt-0.5 text-xs text-slate-500">${escapeHtml(message)}</p>` : ''}
+        </div>
+        <button type="button" data-action="dismiss-toast" aria-label="Cerrar aviso"
+                class="rounded-md p-1 text-slate-400 transition-all duration-300 ease-out hover:-translate-y-0.5 hover:bg-slate-100 hover:text-slate-600">
+          <i data-lucide="x" class="h-4 w-4"></i>
+        </button>`;
+      region.appendChild(toast);
+      renderIcons();
+
+      while (region.children.length > 3) region.firstElementChild.remove();
+
+      const remove = () => {
+        toast.classList.add('toast-out');
+        setTimeout(() => toast.remove(), 220);
+      };
+      setTimeout(remove, 4200);
+    }
+
+    /* ============================================================
+       Popovers (notificaciones, perfil) y menú móvil
+       ============================================================ */
+    function setNotificationsOpen(open) {
+      const panel = $('#notificationsPanel');
+      const btn = $('#notificationsBtn');
+      if (!panel || !btn) return;
+      panel.classList.toggle('hidden', !open);
+      btn.setAttribute('aria-expanded', String(open));
+    }
+
+    function setProfileOpen(open) {
+      const panel = $('#profilePanel');
+      const btn = $('#profileBtn');
+      if (!panel || !btn) return;
+      panel.classList.toggle('hidden', !open);
+      btn.setAttribute('aria-expanded', String(open));
+      const wrap = $('#profileChevronWrap');
+      if (wrap) wrap.classList.toggle('rotate-180', open);
+    }
+
+    function closePopovers(except) {
+      if (except !== 'notifications') setNotificationsOpen(false);
+      if (except !== 'profile') setProfileOpen(false);
+    }
+
+    function setMobileMenu(open) {
+      const menu = $('#mobileMenu');
+      const btn = $('#mobileMenuBtn');
+      if (!menu || !btn) return;
+      menu.classList.toggle('hidden', !open);
+      btn.setAttribute('aria-expanded', String(open));
+      btn.innerHTML = open
+        ? '<i data-lucide="x" class="h-5 w-5"></i>'
+        : '<i data-lucide="menu" class="h-5 w-5"></i>';
+      renderIcons();
+    }
+
+    function setDiagnosticPanel(open) {
+      const panel = $('#diagnosticPanel');
+      const btn = $('#diagnosticsBtn');
+      if (!panel || !btn) return;
+      panel.classList.toggle('hidden', !open);
+      btn.setAttribute('aria-expanded', String(open));
+    }
+
+    /* ============================================================
+       Diálogos nativos
+       ============================================================ */
+    function syncBodyLock() {
+      document.body.classList.toggle('overflow-hidden', $$('dialog[open]').length > 0);
+    }
+
+    function openDialog(id) {
+      const d = $('#' + id);
+      if (!d || d.open) return;
+      d.showModal();
+      syncBodyLock();
+      requestAnimationFrame(() => {
+        if (id === 'memberDialog') $('#memberRoleSelect')?.focus();
+        else if (id === 'confirmDialog') $('#confirmCancelBtn')?.focus();
+        else if (id === 'sessionDialog') $('#sessionLoginBtn')?.focus();
+      });
+    }
+
+    function closeDialog(id) {
+      const d = $('#' + id);
+      if (d && d.open) d.close();
+      syncBodyLock();
+    }
+
+    /* ============================================================
+       Renderizado de la tabla de equipo
+       ============================================================ */
+    function roleBadgeHTML(role) {
+      const meta = ROLE_META[role] || ROLE_META.domiciliario;
+      return `<span class="inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-medium ${meta.badge}">${meta.label}</span>`;
+    }
+
+    function statusBadgeHTML(state) {
+      const s = STATUS_META[state];
+      if (state === 'active') {
+        return `<span class="inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-medium ${s.classes}"><i data-lucide="check" class="h-3 w-3"></i>${s.label}</span>`;
+      }
+      return `<span class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium ${s.classes}"><span class="h-1.5 w-1.5 rounded-full ${s.dot}"></span>${s.label}</span>`;
+    }
+
+    function rowActionsHTML(member) {
+      if (member.state === 'active') {
+        return `<button type="button" data-action="manage-member" data-id="${member.id}"
+                  class="inline-flex items-center rounded-lg bg-orange-50 px-3 py-1.5 text-xs font-semibold text-orange-600 transition-all duration-300 ease-out hover:-translate-y-0.5 hover:bg-orange-100 hover:text-orange-700">Gestionar</button>`;
+      }
+      return `<div class="inline-flex gap-1">
+        <button type="button" data-action="resend-invite" data-id="${member.id}"
+          class="rounded-lg bg-slate-100 px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition-all duration-300 ease-out hover:-translate-y-0.5 hover:bg-orange-50 hover:text-orange-600">Reenviar</button>
+        <button type="button" data-action="cancel-invite" data-id="${member.id}"
+          class="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-red-600 transition-all duration-300 ease-out hover:-translate-y-0.5 hover:bg-red-50">Cancelar</button>
+      </div>`;
+    }
+
+    function renderTeam() {
+      const body = $('#teamBody');
+      if (!body) return;
+
+      body.innerHTML = team.map((member) => {
+        const meta = ROLE_META[member.role] || ROLE_META.domiciliario;
+        const tone = AVATAR_TONE[member.avatarTone] || AVATAR_TONE.slate;
+        const emailTone = member.state === 'pending' ? 'text-slate-600' : 'text-slate-900';
+        return `
+          <tr data-id="${member.id}" class="transition-colors duration-200 hover:bg-slate-50/40">
+            <td class="px-6 py-4 md:px-8">
+              <div class="flex items-center gap-2.5">
+                <div class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${tone}">
+                  <i data-lucide="${member.avatarIcon}" class="h-3.5 w-3.5"></i>
+                </div>
+                <span class="font-medium ${emailTone}">${escapeHtml(member.email)}</span>
+              </div>
+            </td>
+            <td class="px-6 py-4">${roleBadgeHTML(member.role)}</td>
+            <td class="px-6 py-4">${statusBadgeHTML(member.state)}</td>
+            <td class="px-6 py-4 text-slate-500">${escapeHtml(member.dateLabel)}</td>
+            <td class="px-6 py-4 text-right md:px-8">${rowActionsHTML(member)}</td>
+          </tr>`;
+      }).join('');
+
+      const activeCount = team.filter((m) => m.state === 'active').length;
+      const pendingCount = team.filter((m) => m.state === 'pending').length;
+      $('#memberCount').textContent = activeCount + (activeCount === 1 ? ' miembro' : ' miembros');
+      $('#pendingCount').textContent = pendingCount
+        ? (pendingCount + (pendingCount === 1 ? ' pendiente' : ' pendientes'))
+        : 'Sin invitaciones pendientes';
+
+      renderIcons();
+      runDiagnostics();
+    }
+
+    function flashRow(id) {
+      const row = $(`tr[data-id="${id}"]`);
+      if (!row) return;
+      row.classList.remove('row-flash');
+      void row.offsetWidth;
+      row.classList.add('row-flash');
+    }
+
+    /* ============================================================
+       Notificaciones
+       ============================================================ */
+    function renderNotifications() {
+      const list = $('#notificationsList');
+      if (!list) return;
+
+      list.innerHTML = notifications.map((n) => `
+        <button type="button" data-action="read-notification" data-id="${n.id}"
+                class="flex w-full items-start gap-3 rounded-xl px-3 py-2.5 text-left transition-colors duration-200 hover:bg-slate-50 ${n.read ? 'opacity-70' : ''}">
+          <span class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${NOTIFICATION_TONES[n.tone]}">
+            <i data-lucide="${n.icon}" class="h-4 w-4"></i>
+          </span>
+          <span class="min-w-0 flex-1">
+            <span class="flex items-center justify-between gap-2">
+              <span class="text-[13px] font-semibold text-slate-800">${escapeHtml(n.title)}</span>
+              ${n.read ? '' : '<span class="h-1.5 w-1.5 shrink-0 rounded-full bg-orange-500"></span>'}
+            </span>
+            <span class="mt-0.5 block text-xs text-slate-500">${escapeHtml(n.body)}</span>
+            <span class="mt-1 block text-[10px] font-medium uppercase tracking-wide text-slate-400">${escapeHtml(n.time)}</span>
+          </span>
+        </button>`).join('');
+
+      const unread = notifications.filter((n) => !n.read).length;
+      $('#unreadSummary').textContent = unread + ' sin leer';
+      const badge = $('#notificationBadge');
+      if (unread > 0) {
+        badge.textContent = unread;
+        badge.classList.remove('hidden');
+        badge.classList.add('badge-pulse');
+      } else {
+        badge.classList.add('hidden');
+        badge.classList.remove('badge-pulse');
+      }
+      $('#notificationsBtn').setAttribute('aria-label', 'Notificaciones' + (unread ? ` (${unread} sin leer)` : ''));
+      renderIcons();
+    }
+
+    /* ============================================================
+       Navegación
+       ============================================================ */
+    function setActiveNav(section) {
+      $$('[data-nav-link]').forEach((link) => {
+        const active = link.dataset.section === section;
+        link.classList.toggle('nav-active', active);
+        if (active) link.setAttribute('aria-current', 'page');
+        else link.removeAttribute('aria-current');
+      });
+    }
+
+    /* ============================================================
+       Gestión de miembros
+       ============================================================ */
+    function roleOptionsFor(member) {
+      return member.isOwner ? ['propietario', 'administrador'] : ['domiciliario', 'operador', 'administrador'];
+    }
+
+    function populateMemberDialog(member) {
+      const meta = ROLE_META[member.role] || ROLE_META.domiciliario;
+      const status = STATUS_META[member.state];
+      $('#memberDialogAvatar').innerHTML = `<i data-lucide="${meta.icon}" class="h-5 w-5"></i>`;
+      $('#memberDialogEmail').textContent = member.email;
+      $('#memberDialogDate').textContent = member.dateLabel;
+      $('#memberDialogStatus').innerHTML = statusBadgeHTML(member.state);
+      $('#memberRoleSelect').innerHTML = roleOptionsFor(member)
+        .map((r) => `<option value="${r}" ${r === member.role ? 'selected' : ''}>${ROLE_META[r].label}</option>`)
+        .join('');
+      $('#memberRoleError').classList.add('hidden');
+      renderIcons();
+    }
+
+    /* ============================================================
+       Formularios
+       ============================================================ */
+    function handleInviteSubmit() {
+      const emailInput = $('#email');
+      const roleSelect = $('#role');
+      const emailError = $('#emailError');
+      const roleError = $('#roleError');
+      const email = emailInput.value.trim().toLowerCase();
+      const role = roleSelect.value;
+
+      emailError.classList.add('hidden');
+      roleError.classList.add('hidden');
+      emailInput.removeAttribute('aria-invalid');
+      roleSelect.removeAttribute('aria-invalid');
+
+      const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email);
+      const roleOk = ['domiciliario', 'operador', 'administrador'].includes(role);
+      let valid = true;
+
+      if (!emailOk) {
+        emailError.textContent = 'Ingresa un correo electrónico válido (ejemplo@correo.com).';
+        emailError.classList.remove('hidden');
+        emailInput.setAttribute('aria-invalid', 'true');
+        valid = false;
+      }
+      if (!roleOk) {
+        roleError.textContent = 'Selecciona un rol válido.';
+        roleError.classList.remove('hidden');
+        roleSelect.setAttribute('aria-invalid', 'true');
+        valid = false;
+      }
+      if (!valid) {
+        showToast({ title: 'Revisa el formulario', message: 'El correo o el rol no son válidos.', tone: 'error' });
+        if (!emailOk) emailInput.focus();
+        return;
+      }
+
+      const existing = team.find((m) => m.email.toLowerCase() === email);
+      if (existing) {
+        const msg = existing.state === 'pending'
+          ? 'Ya existe una invitación pendiente para este correo.'
+          : 'Este correo ya pertenece al equipo.';
+        emailError.textContent = msg;
+        emailError.classList.remove('hidden');
+        emailInput.setAttribute('aria-invalid', 'true');
+        showToast({ title: 'No se puede enviar', message: msg, tone: 'error' });
+        emailInput.focus();
+        return;
+      }
+
+      const member = {
+        id: 'i-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+        email,
+        role,
+        state: 'pending',
+        dateLabel: 'Hace un momento',
+        isOwner: false,
+        avatarIcon: 'clock',
+        avatarTone: 'amber',
+        resendCount: 0,
+      };
+      team.push(member);
+      renderTeam();
+      $('#inviteForm').reset();
+      roleSelect.value = 'domiciliario';
+      flashRow(member.id);
+      showToast({ title: 'Invitación enviada', message: `Se envió la invitación a ${email} como ${ROLE_META[role].label}.`, tone: 'success' });
+      emailInput.focus();
+    }
+
+    function handleMemberSubmit() {
+      const sel = $('#memberRoleSelect');
+      const member = team.find((m) => m.id === activeMemberId);
+      const role = sel.value;
+      if (!member) { closeDialog('memberDialog'); return; }
+
+      const roleOk = roleOptionsFor(member).includes(role);
+      if (!roleOk) {
+        $('#memberRoleError').classList.remove('hidden');
+        sel.setAttribute('aria-invalid', 'true');
+        showToast({ title: 'Rol no permitido', message: 'No puedes asignar ese rol a este miembro.', tone: 'error' });
+        return;
+      }
+
+      const changed = member.role !== role;
+      if (changed) {
+        member.role = role;
+        renderTeam();
+        showToast({ title: 'Rol actualizado', message: `${member.email} ahora tiene el rol ${ROLE_META[role].label}.`, tone: 'success' });
+      } else {
+        showToast({ title: 'Sin cambios', message: `No se detectaron cambios en el rol de ${member.email}.`, tone: 'info' });
+      }
+      closeDialog('memberDialog');
+    }
+
+    /* ============================================================
+       Confirmación genérica
+       ============================================================ */
+    function setConfirmDialog({ title, message, confirmLabel }) {
+      $('#confirmTitle').textContent = title;
+      $('#confirmMessage').textContent = message;
+      $('#confirmActionBtn').textContent = confirmLabel;
+    }
+
+    /* ============================================================
+       Diagnóstico de botones
+       ============================================================ */
+    function collectInteractiveControls() {
+      const skip = (el) => el.closest('#toastRegion') || el.hasAttribute('data-diagnostic-skip');
+      const clickables = $$('button, a[href], [role="button"]').filter((el) => !skip(el));
+      const fields = $$('input, select, textarea').filter((el) => !skip(el) && el.type !== 'hidden');
+      const forms = $$('form').filter((el) => !skip(el));
+      return { clickables, fields, forms };
+    }
+
+    function controlLabel(el) {
+      return el.getAttribute('aria-label')
+        || (el.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 40)
+        || el.id
+        || el.tagName.toLowerCase();
+    }
+
+    function runDiagnostics() {
+      const { clickables, fields, forms } = collectInteractiveControls();
+      const failures = [];
+
+      let buttonsOk = 0;
+      const buttonsTotal = clickables.length;
+      clickables.forEach((el) => {
+        const isSubmit = el.tagName === 'BUTTON' && el.type === 'submit';
+        if (isSubmit) {
+          const form = el.closest('form');
+          const formAction = form && form.dataset.formAction;
+          if (formAction && formActions[formAction]) buttonsOk++;
+          else failures.push({ label: controlLabel(el), reason: 'Botón de envío sin formulario asociado.' });
+          return;
+        }
+        const action = el.dataset.action;
+        if (action && actions[action]) buttonsOk++;
+        else failures.push({ label: controlLabel(el), reason: 'Sin acción asignada (' + (action || 'sin data-action') + ').' });
+      });
+
+      let fieldsOk = 0;
+      const fieldsTotal = fields.length;
+      fields.forEach((el) => {
+        const form = el.closest('form');
+        const hasForm = form && form.dataset.formAction && formActions[form.dataset.formAction];
+        const hasLabel = el.getAttribute('aria-label') || el.getAttribute('aria-labelledby')
+          || (el.id && document.querySelector(`label[for="${el.id}"]`));
+        if (hasForm && hasLabel) fieldsOk++;
+        else failures.push({ label: controlLabel(el), reason: hasForm ? 'Sin etiqueta asociada.' : 'Sin formulario/acción asignada.' });
+      });
+
+      let formsOk = 0;
+      const formsTotal = forms.length;
+      forms.forEach((f) => {
+        const fa = f.dataset.formAction;
+        if (fa && formActions[fa]) formsOk++;
+        else failures.push({ label: controlLabel(f) || 'Formulario', reason: 'Formulario sin acción registrada.' });
+      });
+
+      const total = buttonsTotal + fieldsTotal + formsTotal;
+      const ok = buttonsOk + fieldsOk + formsOk;
+      const pass = total > 0 && ok === total;
+
+      const summary = $('#diagnosticsSummary');
+      summary.textContent = total ? `${ok}/${total}` : '—';
+      summary.className = pass
+        ? 'rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700'
+        : 'rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-700';
+
+      $('#diagnosticResult').innerHTML = `
+        <div class="flex items-start gap-3">
+          <span class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${pass ? 'bg-emerald-50 text-emerald-600' : 'bg-amber-50 text-amber-600'}">
+            <i data-lucide="${pass ? 'check-circle-2' : 'alert-triangle'}" class="h-4 w-4"></i>
+          </span>
+          <div class="min-w-0">
+            <p class="text-sm font-bold text-slate-900">${ok} de ${total} controles con acción asignada</p>
+            <p class="mt-0.5 text-xs text-slate-500">Botones/enlaces ${buttonsOk}/${buttonsTotal} · Campos ${fieldsOk}/${fieldsTotal} · Formularios ${formsOk}/${formsTotal}</p>
+          </div>
+        </div>
+        ${failures.length
+          ? `<div class="mt-3 rounded-xl bg-red-50 p-3">
+              <p class="text-xs font-semibold text-red-700">Controles con problema (${failures.length}):</p>
+              <ul class="mt-1.5 space-y-1">
+                ${failures.map((f) => `<li class="text-xs text-red-600"><span class="font-medium">${escapeHtml(f.label)}</span> — ${escapeHtml(f.reason)}</li>`).join('')}
+              </ul>
+            </div>`
+          : '<p class="mt-2 text-xs text-emerald-600">Todos los controles interactivos tienen acción asignada. ✅</p>'}`
+      ;
+      renderIcons();
+      return { ok, total, failures };
+    }
+
+    /* ============================================================
+       Acciones de clic (registro central)
+       ============================================================ */
+    const actions = {
+      'skip-to-content': () => {
+        $('#contenido-principal')?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
+        $('#contenido-principal')?.focus({ preventScroll: true });
+      },
+
+      'nav': (el) => {
+        const section = el.dataset.section;
+        const label = el.dataset.label || section;
+        setActiveNav(section);
+        if (window.matchMedia('(max-width: 1023px)').matches) setMobileMenu(false);
+        if (section === 'equipo') {
+          showToast({ title: 'Equipo & Gestión', message: 'Ya estás en la sección de gestión del equipo.', tone: 'info' });
+        } else {
+          showToast({ title: label + ' (demo)', message: 'Esta vista previa solo incluye la sección "Equipo & Gestión".', tone: 'info' });
+        }
+      },
+
+      'toggle-notifications': () => {
+        closePopovers('notifications');
+        const panel = $('#notificationsPanel');
+        const open = panel.classList.contains('hidden');
+        setNotificationsOpen(open);
+        if (open) renderNotifications();
+      },
+      'close-notifications': () => setNotificationsOpen(false),
+      'mark-all-read': () => {
+        const unread = notifications.filter((n) => !n.read).length;
+        if (!unread) {
+          showToast({ title: 'Sin notificaciones pendientes', message: 'No tienes notificaciones sin leer.', tone: 'info' });
+          return;
+        }
+        notifications.forEach((n) => { n.read = true; });
+        renderNotifications();
+        showToast({ title: 'Notificaciones leídas', message: 'Todas las notificaciones se marcaron como leídas.', tone: 'success' });
+      },
+      'read-notification': (el) => {
+        const n = notifications.find((x) => x.id === el.dataset.id);
+        if (!n) return;
+        n.read = true;
+        renderNotifications();
+        showToast({ title: 'Notificación marcada', message: `Se marcó como leída: ${n.title}.`, tone: 'info' });
+      },
+
+      'toggle-profile': () => {
+        closePopovers('profile');
+        const panel = $('#profilePanel');
+        setProfileOpen(panel.classList.contains('hidden'));
+      },
+      'profile-action': (el) => {
+        const kind = el.dataset.profileAction;
+        setProfileOpen(false);
+        const messages = {
+          perfil: 'Abriendo tu perfil (demo)...',
+          preferencias: 'Abriendo preferencias (demo)...',
+          ayuda: 'Abriendo el centro de ayuda (demo)...',
+        };
+        showToast({ title: 'Cuenta', message: messages[kind] || 'Acción de cuenta (demo).', tone: 'info' });
+      },
+
+      'open-logout': () => {
+        pendingConfirm = { type: 'logout' };
+        setConfirmDialog({ title: 'Cerrar sesión', message: '¿Seguro que quieres cerrar la sesión de administrador? Tendrás que volver a iniciar sesión.', confirmLabel: 'Sí, cerrar sesión' });
+        openDialog('confirmDialog');
+      },
+      'close-confirm': () => closeDialog('confirmDialog'),
+      'confirm-action': () => {
+        if (!pendingConfirm) { closeDialog('confirmDialog'); return; }
+        if (pendingConfirm.type === 'logout') {
+          closeDialog('confirmDialog');
+          showToast({ title: 'Sesión cerrada', message: 'Tu sesión de demostración se cerró correctamente.', tone: 'info' });
+          openDialog('sessionDialog');
+        } else if (pendingConfirm.type === 'cancel-invite') {
+          const member = team.find((m) => m.id === pendingConfirm.memberId);
+          closeDialog('confirmDialog');
+          if (member) {
+            team = team.filter((m) => m.id !== member.id);
+            renderTeam();
+            showToast({ title: 'Invitación cancelada', message: `Se canceló la invitación para ${member.email}.`, tone: 'info' });
+          }
+        }
+      },
+      'demo-login': () => {
+        closeDialog('sessionDialog');
+        showToast({ title: 'Bienvenido de nuevo', message: 'Sesión iniciada como Administrador (demo).', tone: 'success' });
+      },
+
+      'focus-invite': () => {
+        const section = $('#inviteSection');
+        const email = $('#email');
+        if (!section || !email) return;
+        section.scrollIntoView({ behavior: scrollBehavior(), block: 'center' });
+        section.classList.remove('attention-highlight');
+        void section.offsetWidth;
+        section.classList.add('attention-highlight');
+        setTimeout(() => email.focus({ preventScroll: true }), prefersReducedMotion() ? 0 : 350);
+      },
+
+      'manage-member': (el) => {
+        const member = team.find((m) => m.id === el.dataset.id);
+        if (!member || member.state !== 'active') return;
+        activeMemberId = member.id;
+        populateMemberDialog(member);
+        openDialog('memberDialog');
+      },
+      'close-member-modal': () => closeDialog('memberDialog'),
+      'resend-invite': (el) => {
+        const member = team.find((m) => m.id === el.dataset.id);
+        if (!member) return;
+        member.resendCount = (member.resendCount || 0) + 1;
+        member.dateLabel = 'Reenviada hace un momento';
+        renderTeam();
+        flashRow(member.id);
+        showToast({ title: 'Invitación reenviada', message: `Se reenvió la invitación a ${member.email}.`, tone: 'success' });
+      },
+      'cancel-invite': (el) => {
+        const member = team.find((m) => m.id === el.dataset.id);
+        if (!member) return;
+        pendingConfirm = { type: 'cancel-invite', memberId: member.id };
+        setConfirmDialog({ title: 'Cancelar invitación', message: `Se cancelará la invitación de ${member.email}. Esta acción no se puede deshacer.`, confirmLabel: 'Cancelar invitación' });
+        openDialog('confirmDialog');
+      },
+
+      'footer-link': (el) => {
+        const kind = el.dataset.footerAction;
+        if (kind === 'soporte') {
+          showToast({ title: 'Soporte', message: 'Escríbenos a soporte@logistica-ac.com.', tone: 'info' });
+        } else {
+          showToast({ title: 'Términos y Condiciones', message: 'Documento de demostración para LOGÍSTICA A&C.', tone: 'info' });
+        }
+      },
+
+      'dismiss-toast': (el) => el.closest('.toast')?.remove(),
+
+      'toggle-mobile-menu': () => setMobileMenu($('#mobileMenu').classList.contains('hidden')),
+
+      'run-diagnostics': () => {
+        runDiagnostics();
+        setDiagnosticPanel(true);
+      },
+      'close-diagnostics': () => setDiagnosticPanel(false),
+    };
+
+    /* ============================================================
+       Acciones de formulario (registro central)
+       ============================================================ */
+    const formActions = {
+      'invite': handleInviteSubmit,
+      'member-edit': handleMemberSubmit,
+    };
+
+    /* ============================================================
+       Delegación de eventos
+       ============================================================ */
+    document.addEventListener('click', (e) => {
+      const el = e.target.closest('[data-action]');
+      if (!el) return;
+      const action = el.dataset.action;
+      const fn = actions[action];
+      if (!fn) return;
+      e.preventDefault();
+      fn(el, e);
+    });
+
+    document.addEventListener('submit', (e) => {
+      const form = e.target.closest('form[data-form-action]');
+      if (!form) return;
+      e.preventDefault();
+      const fn = formActions[form.dataset.formAction];
+      if (fn) fn(form, e);
+    });
+
+    // Cerrar popovers y paneles al hacer clic fuera o pulsar Escape
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('[data-popover="notifications"]')) setNotificationsOpen(false);
+      if (!e.target.closest('[data-popover="profile"]')) setProfileOpen(false);
+      if (!e.target.closest('[data-popover="diagnostics"]')) setDiagnosticPanel(false);
+      if (!e.target.closest('#mobileMenu') && !e.target.closest('#mobileMenuBtn')) setMobileMenu(false);
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      closePopovers();
+      setMobileMenu(false);
+      setDiagnosticPanel(false);
+    });
+
+    // Cerrar el menú móvil si la pantalla crece a escritorio
+    window.matchMedia('(min-width: 1024px)').addEventListener('change', (e) => {
+      if (e.matches) setMobileMenu(false);
+    });
+
+    // Cierre por clic en el fondo de los diálogos (excepto el de sesión)
+    ['memberDialog', 'confirmDialog'].forEach((id) => {
+      const d = $('#' + id);
+      if (!d) return;
+      d.addEventListener('click', (e) => { if (e.target === d) d.close(); });
+      d.addEventListener('close', () => {
+        if (id === 'memberDialog') activeMemberId = null;
+        if (id === 'confirmDialog') pendingConfirm = null;
+        syncBodyLock();
+      });
+    });
+
+    // El diálogo de sesión no se cierra con Escape (requiere el botón)
+    const sessionDialog = $('#sessionDialog');
+    if (sessionDialog) {
+      sessionDialog.addEventListener('cancel', (e) => e.preventDefault());
+      sessionDialog.addEventListener('close', syncBodyLock);
+    }
+
+    /* ============================================================
+       Inicialización
+       ============================================================ */
+    setActiveNav('equipo');
+    renderNotifications();
+    renderTeam();          // llama internamente a runDiagnostics()
+    renderIcons();
+  </script>
+</body>
+</html>
