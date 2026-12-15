@@ -1,0 +1,2845 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Dashboard de Despacho y Rutas de LOGÍSTICA A&C — vista previa interactiva autocontenida." />
+  <meta name="color-scheme" content="light" />
+  <title>LOGÍSTICA A&C | Dashboard de Despacho y Rutas</title>
+
+  <!-- Tailwind CSS (CDN) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Configuración de marca (solo si Tailwind cargó) -->
+  <script>
+    if (typeof tailwind !== 'undefined') {
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ['Inter', 'ui-sans-serif', 'system-ui', 'Segoe UI', 'Roboto', 'Helvetica Neue', 'Arial', 'sans-serif'],
+            },
+            colors: {
+              navy: '#0B192C',
+              brand: {
+                DEFAULT: '#FF6B00',
+                dark: '#E05A00',
+                soft: '#FFF4EC',
+              },
+            },
+          },
+        },
+      };
+    }
+  </script>
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- Leaflet Map (OpenStreetMap) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <style>
+    /* ============================================================
+       Base y accesibilidad
+       ============================================================ */
+    html {
+      scroll-behavior: smooth;
+      scroll-padding-top: 5.5rem;
+    }
+
+    body {
+      font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+    }
+
+    ::selection {
+      background: #ffe4d1;
+      color: #3b1a00;
+    }
+
+    a:focus-visible,
+    button:focus-visible {
+      outline: 2px solid #ff6b00;
+      outline-offset: 2px;
+    }
+
+    /* ============================================================
+       Navegación superior: subrayado animado
+       ============================================================ */
+    .nav-link {
+      position: relative;
+    }
+    .nav-link::after {
+      content: '';
+      position: absolute;
+      left: 12px;
+      right: 12px;
+      bottom: 0;
+      height: 2px;
+      border-radius: 9999px;
+      background: #ff6b00;
+      transform: scaleX(0);
+      opacity: 0;
+      transition: transform 0.3s ease-out, opacity 0.3s ease-out;
+    }
+    .nav-link:hover::after,
+    .nav-link:focus-visible::after,
+    .nav-link.nav-active::after {
+      transform: scaleX(1);
+      opacity: 1;
+    }
+    .nav-link.nav-active {
+      color: #ffffff;
+    }
+
+    .mobile-nav-link.nav-active {
+      color: #ffffff;
+      background: rgba(255, 107, 0, 0.16);
+      border-left-color: #ff6b00;
+    }
+
+    /* ============================================================
+       Filtros de periodo y pestañas
+       ============================================================ */
+    .period-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.4rem 0.75rem;
+      border: 1px solid #e2e8f0;
+      border-radius: 0.75rem;
+      background: #ffffff;
+      color: #475569;
+      font-size: 0.75rem;
+      font-weight: 600;
+      white-space: nowrap;
+      transition: all 0.3s ease-out;
+    }
+    .period-btn:hover {
+      color: #ff6b00;
+      border-color: rgba(255, 107, 0, 0.4);
+    }
+    .period-btn.is-active {
+      background: #ff6b00;
+      border-color: #ff6b00;
+      color: #ffffff;
+      box-shadow: 0 8px 18px -10px rgba(255, 107, 0, 0.85);
+    }
+    .period-btn.is-active:hover {
+      background: #e05a00;
+      border-color: #e05a00;
+      color: #ffffff;
+    }
+
+    .tab-btn {
+      position: relative;
+      padding-bottom: 0.875rem;
+      font-size: 0.875rem;
+      font-weight: 600;
+      color: #64748b;
+      border-bottom: 2px solid transparent;
+      transition: all 0.3s ease-out;
+    }
+    .tab-btn:hover {
+      color: #334155;
+    }
+    .tab-btn.is-active {
+      color: #ff6b00;
+      border-bottom-color: #ff6b00;
+      font-weight: 700;
+    }
+
+    /* ============================================================
+       Mapa y pines de domiciliarios
+       ============================================================ */
+    #dispatchMap {
+      height: 445px;
+      width: 100%;
+      z-index: 1;
+      background: #e2e8f0;
+    }
+    @media (max-width: 640px) {
+      #dispatchMap {
+        height: 330px;
+      }
+    }
+
+    .leaflet-container {
+      font-family: inherit;
+      background: #e2e8f0;
+    }
+
+    .leaflet-popup-content-wrapper {
+      border-radius: 0.9rem;
+      box-shadow: 0 18px 35px -12px rgba(2, 6, 23, 0.28);
+    }
+    .leaflet-popup-content {
+      margin: 12px 14px;
+      font-family: inherit;
+      font-size: 12px;
+      line-height: 1.55;
+      color: #334155;
+    }
+    .leaflet-popup-content strong {
+      color: #0f172a;
+    }
+
+    .courier-pin {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 9px;
+      border: 2px solid #ff6b00;
+      border-radius: 9999px;
+      background: #0b192c;
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+      box-shadow: 0 6px 14px rgba(11, 25, 44, 0.25);
+    }
+    .courier-pin.pin-delivering {
+      border-color: #10b981;
+    }
+    .courier-pin.pin-issue {
+      border-color: #f59e0b;
+      animation: pin-pulse 2s ease-in-out infinite;
+    }
+    .pin-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 9999px;
+      background: #ff6b00;
+    }
+    .courier-pin.pin-delivering .pin-dot {
+      background: #10b981;
+    }
+    .courier-pin.pin-issue .pin-dot {
+      background: #f59e0b;
+    }
+
+    /* ============================================================
+       Gráfica SVG de volumen
+       ============================================================ */
+    #hourlyChart svg {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+    .chart-point {
+      transition: stroke-width 0.25s ease-out, r 0.25s ease-out;
+    }
+    .chart-point-group:hover .chart-point {
+      stroke-width: 4;
+    }
+
+    /* ============================================================
+       Toasts
+       ============================================================ */
+    #toastStack {
+      position: fixed;
+      right: 1rem;
+      bottom: 1rem;
+      z-index: 80;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 0.5rem;
+      pointer-events: none;
+    }
+    @media (min-width: 640px) {
+      #toastStack {
+        right: 1.5rem;
+        bottom: 1.5rem;
+      }
+    }
+    .toast-item {
+      animation: toast-in 0.25s ease-out;
+    }
+    .toast-out {
+      opacity: 0;
+      transform: translateY(8px);
+      transition: opacity 0.2s ease-out, transform 0.2s ease-out;
+    }
+
+    /* ============================================================
+       Diálogos nativos
+       ============================================================ */
+    dialog.app-dialog {
+      padding: 0;
+      border: 0;
+      max-width: none;
+      max-height: none;
+      background: transparent;
+      color: #0f172a;
+    }
+    dialog.app-dialog::backdrop {
+      background: rgba(11, 25, 44, 0.58);
+      backdrop-filter: blur(3px);
+    }
+    dialog.app-dialog[open] .dialog-panel {
+      animation: dialog-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+
+    /* ============================================================
+       Animaciones
+       ============================================================ */
+    @keyframes toast-in {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes dialog-in {
+      from { opacity: 0; transform: translateY(8px) scale(0.98); }
+      to { opacity: 1; transform: none; }
+    }
+    @keyframes pin-pulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.4), 0 6px 14px rgba(11, 25, 44, 0.25); }
+      50% { box-shadow: 0 0 0 6px rgba(245, 158, 11, 0), 0 6px 14px rgba(11, 25, 44, 0.25); }
+    }
+
+    /* Respetar la preferencia de reducir movimiento */
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+  </style>
+</head>
+
+<body class="flex min-h-screen flex-col bg-slate-50 font-sans text-slate-900 antialiased">
+
+  <div id="appRoot" class="flex min-h-screen flex-col">
+
+    <!-- ==================== BARRA SUPERIOR ==================== -->
+    <header id="top" class="sticky top-0 z-40 bg-navy text-white shadow-lg shadow-slate-950/10">
+      <div class="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-3 sm:px-6">
+
+        <!-- Marca -->
+        <a href="#top" data-action="go-top" class="flex items-center gap-3 rounded-xl px-1 py-1 transition-all duration-300 ease-out hover:-translate-y-0.5">
+          <span class="flex items-center justify-center rounded-lg bg-brand px-2.5 py-1.5 text-base font-black tracking-wider text-white shadow-sm">A&amp;C</span>
+          <span class="leading-tight">
+            <span class="block text-[13px] font-bold uppercase tracking-wide sm:text-sm">LOGÍSTICA A&amp;C</span>
+            <span class="hidden text-[10px] font-medium uppercase tracking-widest text-slate-400 sm:block">CONEXIÓN EXACTA, ENTREGA PERFECTA</span>
+          </span>
+        </a>
+
+        <!-- Navegación escritorio -->
+        <nav class="hidden h-16 items-center gap-1 text-sm font-medium lg:flex" aria-label="Navegación principal">
+          <a href="#dashboard" data-action="nav" data-section="Dashboard" aria-current="page"
+             class="nav-link nav-active flex h-16 items-center px-3 text-white transition-all duration-300 ease-out hover:bg-white/[0.05] hover:text-white">Dashboard</a>
+          <a href="#pedidos" data-action="nav" data-section="Pedidos"
+             class="nav-link flex h-16 items-center px-3 text-slate-300 transition-all duration-300 ease-out hover:bg-white/[0.05] hover:text-white">Pedidos</a>
+          <a href="#equipo" data-action="nav" data-section="Equipo & Gestión"
+             class="nav-link flex h-16 items-center px-3 text-slate-300 transition-all duration-300 ease-out hover:bg-white/[0.05] hover:text-white">Equipo &amp; Gestión</a>
+          <a href="#clientes" data-action="nav" data-section="Clientes"
+             class="nav-link flex h-16 items-center px-3 text-slate-300 transition-all duration-300 ease-out hover:bg-white/[0.05] hover:text-white">Clientes</a>
+          <a href="#reportes" data-action="nav" data-section="Reportes"
+             class="nav-link flex h-16 items-center px-3 text-slate-300 transition-all duration-300 ease-out hover:bg-white/[0.05] hover:text-white">Reportes</a>
+        </nav>
+
+        <!-- Acciones de usuario -->
+        <div class="flex items-center gap-1 sm:gap-2">
+
+          <!-- Notificaciones -->
+          <div class="relative" data-menu="notifications">
+            <button type="button" id="btnNotifications" data-action="toggle-notifications"
+                    aria-label="Notificaciones" aria-haspopup="true" aria-expanded="false" aria-controls="notificationsPanel"
+                    class="group relative rounded-full p-2 text-slate-300 transition-all duration-300 ease-out hover:-translate-y-0.5 hover:bg-white/10 hover:text-white hover:shadow-[0_0_18px_rgba(255,255,255,0.08)]">
+              <i data-lucide="bell" class="h-5 w-5 transition-transform duration-300 ease-out group-hover:rotate-12 group-hover:scale-105"></i>
+              <span id="notifBadge" class="hidden absolute -right-0.5 -top-0.5 min-w-[1.15rem] items-center justify-center rounded-full bg-brand px-1 py-0.5 text-[10px] font-bold leading-none text-white ring-2 ring-navy">0</span>
+            </button>
+
+            <div id="notificationsPanel" class="fixed right-3 top-[4.5rem] z-50 hidden w-[min(22rem,calc(100vw-1.5rem))] overflow-hidden rounded-2xl border border-slate-200 bg-white text-slate-900 shadow-2xl shadow-slate-950/20 sm:absolute sm:right-0 sm:top-full sm:mt-3 sm:w-80" role="region" aria-label="Notificaciones">
+              <div class="flex items-center justify-between border-b border-slate-100 px-4 py-3.5">
+                <div>
+                  <p class="text-sm font-bold text-slate-900">Notificaciones</p>
+                  <p id="notifUnreadLabel" class="text-[11px] text-slate-500">0 sin leer</p>
+                </div>
+                <button type="button" data-action="close-notifications" aria-label="Cerrar notificaciones"
+                        class="rounded-lg p-1.5 text-slate-400 transition-all duration-300 ease-out hover:-translate-y-0.5 hover:bg-slate-100 hover:text-slate-700">
+                  <i data-lucide="x" class="h-4 w-4"></i>
+                </button>
+              </div>
+              <div id="notificationsList" class="max-h-80 overflow-y-auto p-2"></div>
+              <div class="border-t border-slate-100 p-2">
+                <button type="button" data-action="mark-all-read"
+                        class="flex w-full items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-brand transition-all duration-300 ease-out hover:-translate-y-0.5 hover:bg-brand-soft">
+                  <i data-lucide="check-check" class="h-4 w-4"></i>
+                  Marcar todas como leídas
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <span class="hidden h-8 w-px bg-white/10 sm:block" aria-hidden="true"></span>
+
+          <!-- Perfil -->
+          <div class="relative" data-menu="profile">
+            <button type="button" id="btnProfile" data-action="toggle-profile"
+                    aria-label="Abrir menú de usuario" aria-haspopup="true" aria-expanded="false" aria-controls="profilePanel"
+                    class="group flex items-center gap-2.5 rounded-full p-1.5 text-left transition-all duration-300 ease-out hover:-translate-y-0.5 hover:bg-white/[0.06] xl:pr-2.5">
+              <span class="flex h-8 w-8 items-center justify-center rounded-full bg-orange-100 text-xs font-bold text-orange-700 ring-1 ring-orange-300 transition-all duration-300 ease-out group-hover:ring-2 group-hover:ring-orange-400">AD</span>
+              <span class="hidden text-left leading-tight xl:block">
+                <span class="block text-xs font-semibold text-white">Administrador</span>
+                <span class="block text-[10px] text-slate-400">Operación activa</span>
+              </span>
+              <i data-lucide="chevron-down" class="hidden h-3.5 w-3.5 text-slate-400 transition-transform duration-300 ease-out xl:block"></i>
+            </button>
+
+            <div id="profilePanel" class="fixed right-3 top-[4.5rem] z-50 hidden w-[min(18rem,calc(100vw-1.5rem))] overflow-hidden rounded-2xl border border-slate-200 bg-white text-slate-900 shadow-2xl shadow-slate-950/20 sm:absolute sm:right-0 sm:top-full sm:mt-3" role="region" aria-label="Menú de usuario">
+              <div class="flex items-center gap-3 border-b border-slate-100 px-4 py-3.5">
+                <span class="flex h-10 w-10 items-center justify-center rounded-full bg-orange-100 text-xs font-bold text-orange-700">AD</span>
+                <div class="min-w-0">
+                  <p class="truncate text-sm font-bold text-slate-900">Administrador</p>
+                  <p class="truncate text-xs text-slate-500">admin@logistica-ac.com</p>
+                </div>
+              </div>
+              <div class="p-1.5">
+                <button type="button" data-action="open-profile"
+                        class="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm text-slate-700 transition-colors duration-200 hover:bg-slate-50">
+                  <i data-lucide="user" class="h-4 w-4 text-slate-400"></i> Mi perfil
+                </button>
+                <button type="button" data-action="open-preferences"
+                        class="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm text-slate-700 transition-colors duration-200 hover:bg-slate-50">
+                  <i data-lucide="settings" class="h-4 w-4 text-slate-400"></i> Preferencias
+                </button>
+                <button type="button" data-action="open-logout"
+                        class="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm text-red-600 transition-colors duration-200 hover:bg-red-50">
+                  <i data-lucide="log-out" class="h-4 w-4"></i> Cerrar sesión
+                </button>
+              </div>
+              <div class="border-t border-slate-100 px-4 py-2.5 text-[11px] text-slate-400">
+                Rol: <strong class="text-slate-600">Administrador</strong>
+              </div>
+            </div>
+          </div>
+
+          <!-- Cerrar sesión -->
+          <button type="button" id="btnLogout" data-action="open-logout" aria-label="Cerrar sesión"
+                  class="group flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800/80 px-2 py-2 text-xs font-semibold text-slate-200 transition-all duration-300 ease-out hover:-translate-y-0.5 hover:border-red-400/40 hover:bg-red-500/10 hover:text-red-100 hover:shadow-[0_8px_20px_-8px_rgba(239,68,68,0.5)] sm:px-3">
+            <i data-lucide="log-out" class="h-3.5 w-3.5 transition-transform duration-300 ease-out group-hover:-translate-x-0.5"></i>
+            <span class="hidden xl:inline">Cerrar sesión</span>
+          </button>
+
+          <!-- Menú móvil -->
+          <button type="button" id="btnMobileMenu" data-action="toggle-mobile-menu" data-menu="mobile"
+                  aria-label="Abrir menú" aria-expanded="false" aria-controls="mobileMenu"
+                  class="rounded-lg p-2 text-slate-300 transition-all duration-300 ease-out hover:-translate-y-0.5 hover:bg-white/10 hover:text-white lg:hidden">
+            <i data-lucide="menu" class="h-5 w-5"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Navegación móvil -->
+      <div id="mobileMenu" class="hidden border-t border-white/10 bg-navy lg:hidden" data-menu="mobile">
+        <nav class="mx-auto flex max-w-7xl flex-col gap-1 px-3 py-3 sm:px-6" aria-label="Navegación móvil">
+          <a href="#dashboard" data-action="nav" data-section="Dashboard" aria-current="page"
+             class="mobile-nav-link nav-active flex items-center rounded-lg border-l-[3px] border-transparent px-3 py-2.5 text-sm font-medium text-slate-300 transition-all duration-300 ease-out hover:bg-white/[0.06] hover:text-white">Dashboard</a>
+          <a href="#pedidos" data-action="nav" data-section="Pedidos"
+             class="mobile-nav-link flex items-center rounded-lg border-l-[3px] border-transparent px-3 py-2.5 text-sm font-medium text-slate-300 transition-all duration-300 ease-out hover:bg-white/[0.06] hover:text-white">Pedidos</a>
+          <a href="#equipo" data-action="nav" data-section="Equipo & Gestión"
+             class="mobile-nav-link flex items-center rounded-lg border-l-[3px] border-transparent px-3 py-2.5 text-sm font-medium text-slate-300 transition-all duration-300 ease-out hover:bg-white/[0.06] hover:text-white">Equipo &amp; Gestión</a>
+          <a href="#clientes" data-action="nav" data-section="Clientes"
+             class="mobile-nav-link flex items-center rounded-lg border-l-[3px] border-transparent px-3 py-2.5 text-sm font-medium text-slate-300 transition-all duration-300 ease-out hover:bg-white/[0.06] hover:text-white">Clientes</a>
+          <a href="#reportes" data-action="nav" data-section="Reportes"
+             class="mobile-nav-link flex items-center rounded-lg border-l-[3px] border-transparent px-3 py-2.5 text-sm font-medium text-slate-300 transition-all duration-300 ease-out hover:bg-white/[0.06] hover:text-white">Reportes</a>
+        </nav>
+        <div class="border-t border-white/10 px-3 py-3 text-xs text-slate-400 sm:px-6">
+          Sesión iniciada como <strong class="text-slate-200">Administrador</strong> · LOGÍSTICA A&amp;C
+        </div>
+      </div>
+    </header>
+
+    <!-- ==================== CONTENIDO PRINCIPAL ==================== -->
+    <main class="mx-auto w-full max-w-7xl flex-1 space-y-6 px-4 py-7 sm:px-6">
+
+      <!-- Encabezado de página + acciones -->
+      <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+        <div>
+          <nav class="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-brand" aria-label="Migas de pan">
+            <span>Administración</span>
+            <i data-lucide="chevron-right" class="h-3 w-3 text-slate-400"></i>
+            <span class="text-slate-500">Monitoreo en tiempo real</span>
+          </nav>
+          <div class="flex flex-wrap items-center gap-3">
+            <h1 class="text-3xl font-extrabold tracking-tight text-slate-900">Panel de Despacho y Rutas</h1>
+            <span class="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
+              <span class="relative flex h-2 w-2">
+                <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60"></span>
+                <span class="relative inline-flex h-2 w-2 rounded-full bg-emerald-500"></span>
+              </span>
+              En vivo
+            </span>
+          </div>
+          <p class="mt-1 text-sm text-slate-500">Monitoreo en vivo de repartidores, pedidos activos y estado de entregas.</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5">
+          <button type="button" id="btnRunTests" data-action="run-diagnostics"
+                  class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700 shadow-sm transition-all duration-300 ease-out hover:-translate-y-0.5 hover:border-brand/30 hover:bg-brand-soft hover:text-brand">
+            <i data-lucide="flask-conical" class="h-4 w-4 text-brand"></i>
+            <span>Probar botones</span>
+          </button>
+          <button type="button" id="btnFilters" data-action="open-filters"
+                  class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700 shadow-sm transition-all duration-300 ease-out hover:-translate-y-0.5 hover:border-brand/30 hover:bg-brand-soft hover:text-brand">
+            <i data-lucide="sliders-horizontal" class="h-4 w-4"></i>
+            <span>Filtros</span>
+            <span id="filterCountBadge" class="hidden min-w-[1.1rem] items-center justify-center rounded-full bg-brand px-1.5 py-0.5 text-[10px] font-bold text-white">0</span>
+          </button>
+          <button type="button" id="btnNewOrder" data-action="open-new-order"
+                  class="inline-flex items-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-xs font-semibold text-white shadow-sm shadow-[0_8px_18px_-10px_rgba(255,107,0,0.9)] transition-all duration-300 ease-out hover:-translate-y-0.5 hover:bg-brand-dark hover:shadow-md">
+            <i data-lucide="plus" class="h-4 w-4"></i>
+            <span>Nuevo Pedido</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Filtros temporales -->
+      <section id="filterBar" class="rounded-2xl border border-slate-200/80 bg-white px-5 py-4 shadow-sm" aria-label="Filtros temporales">
+        <div class="flex flex-col gap-3 xl:flex-row xl:items-end xl:justify-between">
+          <div>
+            <span class="mb-2 inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-500">
+              <i data-lucide="calendar" class="h-4 w-4 text-brand"></i> Periodo
+            </span>
+            <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Seleccionar periodo">
+              <button type="button" data-action="set-period" data-period="today" class="period-btn is-active transition-all duration-300 ease-out hover:-translate-y-0.5" aria-pressed="true">Hoy</button>
+              <button type="button" data-action="set-period" data-period="week" class="period-btn transition-all duration-300 ease-out hover:-translate-y-0.5" aria-pressed="false">Esta Semana</button>
+              <button type="button" data-action="set-period" data-period="month" class="period-btn transition-all duration-300 ease-out hover:-translate-y-0.5" aria-pressed="false">Mes</button>
+              <button type="button" data-action="set-period" data-period="year" class="period-btn transition-all duration-300 ease-out hover:-translate-y-0.5" aria-pressed="false">Año</button>
+              <button type="button" data-action="set-period" data-period="custom" class="period-btn transition-all duration-300 ease-out hover:-translate-y-0.5" aria-pressed="false">
+                <i data-lucide="calendar" class="h-3.5 w-3.5"></i> Personalizado
+              </button>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-end gap-2.5">
+            <label for="dateFrom" class="flex flex-col gap-1 text-[11px] font-semibold text-slate-500">
+              Desde
+              <input id="dateFrom" type="date" data-field="date-from"
+                     class="rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs text-slate-700 transition-all focus:border-brand focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand/20" />
+            </label>
+            <label for="dateTo" class="flex flex-col gap-1 text-[11px] font-semibold text-slate-500">
+              Hasta
+              <input id="dateTo" type="date" data-field="date-to"
+                     class="rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs text-slate-700 transition-all focus:border-brand focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand/20" />
+            </label>
+            <div class="pb-1 text-xs text-slate-500">
+              <span class="font-semibold text-slate-700">Rango activo:</span>
+              <span id="dateRangeLabel" class="font-medium">—</span>
+            </div>
+          </div>
+        </div>
+        <p class="mt-2 text-[11px] text-slate-400">
+          Al cambiar el periodo se actualizan los indicadores y la curva de volumen. El mapa y el panel lateral muestran la operación en vivo.
+        </p>
+      </section>
+
+      <!-- Estado de sincronización -->
+      <section class="rounded-2xl border border-slate-200/80 bg-white px-5 py-3.5 shadow-sm" aria-label="Estado de sincronización automática">
+        <div class="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+          <div class="flex flex-wrap items-center gap-3 text-xs">
+            <div class="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-slate-200/70 bg-slate-50 px-3 py-2" data-interval-ms="240000">
+              <i data-lucide="map-pin" class="h-4 w-4 text-brand"></i>
+              <span class="font-semibold text-slate-700">Mapa (cada 4 min):</span>
+              <span class="text-slate-500">Mapa actualizado: <span class="js-map-freshness font-medium text-slate-600">hace 0 s</span></span>
+              <span class="text-slate-400">· Próxima actualización en <span class="js-map-countdown font-mono font-bold text-slate-800">04:00</span></span>
+            </div>
+            <div class="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-slate-200/70 bg-slate-50 px-3 py-2" data-interval-ms="30000">
+              <i data-lucide="package-check" class="h-4 w-4 text-emerald-600"></i>
+              <span class="font-semibold text-slate-700">Pedidos (cada 30 s):</span>
+              <span class="text-slate-500">Pedidos actualizados: <span class="js-orders-freshness font-medium text-slate-600">hace 0 s</span></span>
+              <span class="text-slate-400">· Próxima sync en <span class="js-orders-countdown font-mono font-bold text-slate-800">00:30</span></span>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" id="btnSyncMapNow" data-action="sync-map-now"
+                    class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700 transition-all duration-300 ease-out hover:-translate-y-0.5 hover:border-brand/30 hover:bg-brand-soft hover:text-brand">
+              <i data-lucide="refresh-cw" class="h-3.5 w-3.5"></i>
+              <span>Actualizar ubicación ahora</span>
+            </button>
+            <button type="button" id="btnSyncOrdersNow" data-action="sync-orders-now"
+                    class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700 transition-all duration-300 ease-out hover:-translate-y-0.5 hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700">
+              <i data-lucide="rotate-cw" class="h-3.5 w-3.5"></i>
+              <span>Forzar sync de pedidos (30s)</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== MAPA + PANEL LATERAL ==================== -->
+      <div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
+
+        <!-- Panel de Despacho y Rutas -->
+        <section class="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm lg:col-span-7" aria-label="Panel de Despacho y Rutas">
+          <div class="flex flex-col gap-3 border-b border-slate-100 p-5 sm:flex-row sm:items-center sm:justify-between">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-800">
+                <span class="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse"></span> Mapa en vivo
+              </span>
+              <span class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200/70 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-500">Rutas simuladas</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-600">
+              <span id="activeRidersCount" class="inline-flex items-center gap-1.5 rounded-lg border border-brand/20 bg-brand-soft px-2.5 py-1 text-brand">
+                <i data-lucide="bike" class="h-3.5 w-3.5"></i>
+                <span id="activeRidersText">4 Domiciliarios activos</span>
+              </span>
+              <span id="inRouteCount" class="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 px-2.5 py-1 text-slate-700">10 En ruta</span>
+            </div>
+          </div>
+
+          <div class="p-4">
+            <div class="mb-2 flex flex-col gap-2.5 sm:flex-row">
+              <div class="relative flex-1">
+                <i data-lucide="search" class="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"></i>
+                <input id="mapSearchInput" type="text" data-field="map-search" aria-label="Buscar domiciliario o zona en el mapa"
+                       placeholder="Buscar domiciliario, zona o pedido en el mapa..."
+                       class="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pl-9 pr-4 text-xs transition-all focus:border-brand focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand/20" />
+              </div>
+              <button type="button" id="btnCenterMap" data-action="center-map"
+                      class="inline-flex items-center justify-center gap-1.5 rounded-xl bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700 transition-all duration-300 ease-out hover:-translate-y-0.5 hover:bg-slate-200">
+                <i data-lucide="locate-fixed" class="h-3.5 w-3.5"></i>
+                <span>Centrar flota</span>
+              </button>
+            </div>
+
+            <p id="mapSearchHint" class="mb-2 hidden text-[11px] font-medium text-slate-500" role="status"></p>
+
+            <div class="relative overflow-hidden rounded-xl border border-slate-200">
+              <div id="dispatchMap"></div>
+              <div id="mapEmptyOverlay" class="hidden absolute inset-0 z-[500] items-center justify-center bg-white/80 p-4 text-center backdrop-blur-sm">
+                <div class="rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs text-slate-500 shadow-sm">
+                  No hay domiciliarios que coincidan con los filtros seleccionados.
+                </div>
+              </div>
+            </div>
+
+            <div class="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
+              <span>
+                Última actualización del mapa: <span class="js-map-freshness font-semibold text-slate-600">hace 0 s</span>
+                · Próxima actualización en <span class="js-map-countdown font-mono font-semibold text-slate-600">04:00</span>
+              </span>
+              <span class="inline-flex flex-wrap items-center gap-x-3 gap-y-1">
+                <span class="inline-flex items-center gap-1"><span class="h-1.5 w-1.5 rounded-full bg-brand"></span> En camino</span>
+                <span class="inline-flex items-center gap-1"><span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span> Entregando</span>
+                <span class="inline-flex items-center gap-1"><span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span> Novedad</span>
+              </span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Panel lateral: Domiciliarios Activos / Envíos en Curso -->
+        <section class="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm lg:col-span-5" aria-label="Domiciliarios activos y envíos en curso">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 pt-2">
+            <div class="flex items-center gap-5" role="tablist" aria-label="Vistas del panel lateral">
+              <button type="button" id="tabActiveRiders" data-action="set-tab" data-tab="riders" role="tab" aria-selected="true"
+                      class="tab-btn is-active transition-all duration-300 ease-out">Domiciliarios Activos</button>
+              <button type="button" id="tabActiveOrders" data-action="set-tab" data-tab="orders" role="tab" aria-selected="false"
+                      class="tab-btn transition-all duration-300 ease-out">Envíos en Curso</button>
+            </div>
+            <span class="pb-3.5 text-[11px] font-semibold text-slate-400">
+              Auto-sync 30s · Última sync: <span class="js-orders-freshness">hace 0 s</span>
+            </span>
+          </div>
+
+          <div class="space-y-3 p-5">
+            <div class="relative">
+              <i data-lucide="search" class="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"></i>
+              <input id="riderSearchInput" type="text" data-field="rider-search" aria-label="Buscar repartidor o ID de pedido"
+                     placeholder="Buscar repartidor, ID de pedido, zona o estado..."
+                     class="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pl-9 pr-4 text-xs transition-all focus:border-brand focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand/20" />
+            </div>
+
+            <div id="activeFiltersRow" class="hidden flex-wrap items-center gap-2 rounded-xl border border-brand/20 bg-brand-soft px-3 py-2 text-[11px] font-medium text-brand">
+              <span class="inline-flex items-center gap-1.5"><i data-lucide="filter" class="h-3.5 w-3.5"></i> Filtros activos:</span>
+              <span id="activeFiltersList" class="flex flex-wrap items-center gap-1.5"></span>
+              <button type="button" data-action="clear-filters"
+                      class="ml-auto rounded-md px-2 py-0.5 font-semibold text-brand underline-offset-2 transition-all duration-300 ease-out hover:-translate-y-0.5 hover:bg-white/60 hover:underline">
+                Limpiar
+              </button>
+            </div>
+
+            <div id="dispatchFeedContainer" class="max-h-[430px] space-y-3.5 overflow-y-auto pr-1"></div>
+            <p id="feedSummary" class="text-[11px] text-slate-400"></p>
+          </div>
+        </section>
+      </div>
+
+      <!-- ==================== VOLUMEN DE ENVÍOS ==================== -->
+      <section class="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm" aria-label="Volumen de envíos">
+        <div class="grid grid-cols-1 gap-6 lg:grid-cols-3 lg:items-center">
+          <!-- Métricas -->
+          <div class="space-y-4">
+            <div>
+              <h2 class="text-lg font-bold text-slate-900">Volumen de Envíos <span id="volumeSuffix" class="text-brand">del Día</span></h2>
+              <p id="volumeSubtitle" class="mt-1 text-xs text-slate-500">Resumen operativo consolidado</p>
+            </div>
+
+            <div class="grid grid-cols-3 gap-3">
+              <div class="rounded-xl border border-slate-200/70 bg-slate-50 p-3.5">
+                <p class="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide text-slate-500 sm:text-[11px]">
+                  <i data-lucide="package" class="h-3.5 w-3.5 shrink-0 text-brand"></i> Total Pedidos
+                </p>
+                <p id="kpiTotalOrders" class="mt-1 whitespace-nowrap text-lg font-extrabold text-slate-900 sm:text-2xl">186</p>
+              </div>
+              <div class="rounded-xl border border-slate-200/70 bg-slate-50 p-3.5">
+                <p class="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide text-slate-500 sm:text-[11px]">
+                  <i data-lucide="check-circle-2" class="h-3.5 w-3.5 shrink-0 text-emerald-600"></i> Eficiencia
+                </p>
+                <p id="kpiEfficiency" class="mt-1 whitespace-nowrap text-lg font-extrabold text-emerald-600 sm:text-2xl">97.4%</p>
+              </div>
+              <div class="rounded-xl border border-slate-200/70 bg-slate-50 p-3.5">
+                <p class="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide text-slate-500 sm:text-[11px]">
+                  <i data-lucide="clock" class="h-3.5 w-3.5 shrink-0 text-slate-500"></i> Tiempo Prom.
+                </p>
+                <p id="kpiAvgTime" class="mt-1 whitespace-nowrap text-lg font-extrabold text-slate-900 sm:text-2xl">24 min</p>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-2 pt-1 text-xs font-medium text-slate-600">
+              <span class="inline-flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-full bg-emerald-500"></span> Entregados: <strong id="legendDelivered" class="text-slate-800">142</strong></span>
+              <span class="inline-flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-full bg-brand"></span> En Tránsito: <strong id="legendTransit" class="text-slate-800">28</strong></span>
+              <span class="inline-flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-full bg-amber-400"></span> Novedades: <strong id="legendIssues" class="text-slate-800">4</strong></span>
+              <span class="inline-flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-full bg-slate-400"></span> Pendientes: <strong id="legendPending" class="text-slate-800">12</strong></span>
+            </div>
+          </div>
+
+          <!-- Curva de distribución -->
+          <div class="rounded-2xl border border-slate-200/70 bg-slate-50/80 p-5 lg:col-span-2">
+            <div class="mb-1 flex flex-wrap items-center justify-between gap-2">
+              <span class="text-xs font-bold uppercase tracking-wider text-slate-700">Entregas por franja horaria</span>
+              <span class="text-xs text-slate-400"><span id="chartPeriod">—</span> · 06:00 – 20:00</span>
+            </div>
+            <div id="hourlyChart" class="mt-2"></div>
+            <p class="mt-2 text-[11px] text-slate-400">Pasa el cursor sobre los puntos para ver el detalle. Distribución simulada según el periodo seleccionado.</p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- ==================== PIE ==================== -->
+    <footer class="mt-auto border-t border-slate-200/80 bg-white py-4">
+      <div class="mx-auto flex max-w-7xl flex-col items-center justify-between gap-2 px-4 text-xs text-slate-400 sm:flex-row sm:px-6">
+        <p>&copy; 2026 LOGÍSTICA A&amp;C. Todos los derechos reservados.</p>
+        <div class="flex gap-5">
+          <a href="#soporte" data-action="open-footer" data-footer="Soporte"
+             class="transition-all duration-300 ease-out hover:-translate-y-0.5 hover:text-slate-700">Soporte</a>
+          <a href="#terminos" data-action="open-footer" data-footer="Términos y Condiciones"
+             class="transition-all duration-300 ease-out hover:-translate-y-0.5 hover:text-slate-700">Términos y Condiciones</a>
+        </div>
+      </div>
+    </footer>
+
+    <!-- ==================== TOASTS ==================== -->
+    <div id="toastStack" aria-live="polite"></div>
+
+    <!-- ==================== DIÁLOGO GENÉRICO ==================== -->
+    <dialog id="actionDialog" class="app-dialog" aria-labelledby="actionTitle">
+      <div class="dialog-panel max-h-[90vh] w-[min(30rem,calc(100vw-1.5rem))] overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-2xl">
+        <div class="flex items-start justify-between gap-2 border-b border-slate-100 px-5 py-4">
+          <div>
+            <p class="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-brand">
+              <i data-lucide="info" class="h-3.5 w-3.5"></i>
+              <span id="actionEyebrowText">Detalle operativo</span>
+            </p>
+            <h3 id="actionTitle" class="mt-1 text-base font-bold text-slate-900">Detalle operativo</h3>
+          </div>
+          <button type="button" data-action="close-action-dialog" aria-label="Cerrar"
+                  class="rounded-lg p-1.5 text-slate-400 transition-all duration-300 ease-out hover:-translate-y-0.5 hover:bg-slate-100 hover:text-slate-700">
+            <i data-lucide="x" class="h-5 w-5"></i>
+          </button>
+        </div>
+        <div id="actionBody" class="space-y-3 px-5 py-5 text-sm text-slate-600"></div>
+        <div class="flex justify-end border-t border-slate-100 px-5 py-4">
+          <button type="button" data-action="close-action-dialog"
+                  class="rounded-xl bg-brand px-4 py-2.5 text-xs font-semibold text-white transition-all duration-300 ease-out hover:-translate-y-0.5 hover:bg-brand-dark">
+            Entendido
+          </button>
+        </div>
+      </div>
+    </dialog>
+
+    <!-- ==================== DIÁLOGO: NUEVO PEDIDO ==================== -->
+    <dialog id="newOrderDialog" class="app-dialog" aria-labelledby="newOrderTitle">
+      <div class="dialog-panel max-h-[90vh] w-[min(32rem,calc(100vw-1.5rem))] overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-2xl">
+        <div class="flex items-start justify-between gap-2 border-b border-slate-100 px-5 py-4">
+          <div>
+            <p class="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-brand">
+              <i data-lucide="plus" class="h-3.5 w-3.5"></i> Despacho
+            </p>
+            <h3 id="newOrderTitle" class="mt-1 text-base font-bold text-slate-900">Crear nuevo pedido</h3>
+          </div>
+          <button type="button" data-action="close-new-order" aria-label="Cerrar"
+                  class="rounded-lg p-1.5 text-slate-400 transition-all duration-300 ease-out hover:-translate-y-0.5 hover:bg-slate-100 hover:text-slate-700">
+            <i data-lucide="x" class="h-5 w-5"></i>
+          </button>
+        </div>
+
+        <form data-form="new-order" novalidate class="space-y-4 px-5 py-5">
+          <p class="text-xs text-slate-500">Registra un pedido de prueba y asígnalo a un domiciliario para verlo en el panel de envíos en curso.</p>
+
+          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div class="sm:col-span-2">
+              <label for="orderCustomer" class="mb-1 block text-xs font-semibold text-slate-700">Cliente *</label>
+              <input id="orderCustomer" type="text" maxlength="80" required placeholder="Nombre del cliente"
+                     class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm transition-all focus:border-brand focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand/20" />
+            </div>
+            <div class="sm:col-span-2">
+              <label for="orderAddress" class="mb-1 block text-xs font-semibold text-slate-700">Dirección / zona *</label>
+              <input id="orderAddress" type="text" maxlength="120" required placeholder="Ej. Calle 10 #43-20, El Poblado"
+                     class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm transition-all focus:border-brand focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand/20" />
+            </div>
+            <div>
+              <label for="orderRider" class="mb-1 block text-xs font-semibold text-slate-700">Domiciliario</label>
+              <div class="relative">
+                <select id="orderRider" class="w-full appearance-none rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 pr-9 text-sm text-slate-700 transition-all focus:border-brand focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand/20"></select>
+                <i data-lucide="chevron-down" class="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"></i>
+              </div>
+            </div>
+            <div>
+              <label for="orderPriority" class="mb-1 block text-xs font-semibold text-slate-700">Prioridad</label>
+              <div class="relative">
+                <select id="orderPriority" class="w-full appearance-none rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 pr-9 text-sm text-slate-700 transition-all focus:border-brand focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand/20">
+                  <option value="Media">Media</option>
+                  <option value="Alta">Alta</option>
+                  <option value="Baja">Baja</option>
+                </select>
+                <i data-lucide="chevron-down" class="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"></i>
+              </div>
+            </div>
+          </div>
+
+          <p id="newOrderError" class="hidden rounded-xl bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-600" role="alert"></p>
+
+          <div class="flex justify-end gap-2 pt-1">
+            <button type="button" data-action="close-new-order"
+                    class="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600 transition-all duration-300 ease-out hover:-translate-y-0.5 hover:bg-slate-50">
+              Cancelar
+            </button>
+            <button type="submit"
+                    class="rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white transition-all duration-300 ease-out hover:-translate-y-0.5 hover:bg-brand-dark hover:shadow-md">
+              Crear pedido
+            </button>
+          </div>
+        </form>
+      </div>
+    </dialog>
+
+    <!-- ==================== DIÁLOGO: FILTROS ==================== -->
+    <dialog id="filterDialog" class="app-dialog" aria-labelledby="filterTitle">
+      <div class="dialog-panel max-h-[90vh] w-[min(26rem,calc(100vw-1.5rem))] overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-2xl">
+        <div class="flex items-start justify-between gap-2 border-b border-slate-100 px-5 py-4">
+          <div>
+            <p class="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-brand">
+              <i data-lucide="sliders-horizontal" class="h-3.5 w-3.5"></i> Operación
+            </p>
+            <h3 id="filterTitle" class="mt-1 text-base font-bold text-slate-900">Filtros de despacho</h3>
+          </div>
+          <button type="button" data-action="close-filter-dialog" aria-label="Cerrar"
+                  class="rounded-lg p-1.5 text-slate-400 transition-all duration-300 ease-out hover:-translate-y-0.5 hover:bg-slate-100 hover:text-slate-700">
+            <i data-lucide="x" class="h-5 w-5"></i>
+          </button>
+        </div>
+
+        <form data-form="filters" class="space-y-4 px-5 py-5">
+          <p class="text-xs text-slate-500">Filtra el mapa y el panel lateral por zona y estado. El periodo temporal se controla en la barra superior.</p>
+
+          <div>
+            <label for="filterZone" class="mb-1 block text-xs font-semibold text-slate-700">Zona</label>
+            <div class="relative">
+              <select id="filterZone" class="w-full appearance-none rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 pr-9 text-sm text-slate-700 transition-all focus:border-brand focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand/20">
+                <option value="all">Todas las zonas</option>
+                <option value="Centro">Centro</option>
+                <option value="El Poblado">El Poblado</option>
+                <option value="Envigado">Envigado</option>
+                <option value="Belén">Belén</option>
+              </select>
+              <i data-lucide="chevron-down" class="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"></i>
+            </div>
+          </div>
+
+          <div>
+            <label for="filterStatus" class="mb-1 block text-xs font-semibold text-slate-700">Estado</label>
+            <div class="relative">
+              <select id="filterStatus" class="w-full appearance-none rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 pr-9 text-sm text-slate-700 transition-all focus:border-brand focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand/20">
+                <option value="all">Todos los estados</option>
+                <option value="En Camino">En Camino</option>
+                <option value="Entregando">Entregando</option>
+                <option value="Novedad / Retraso">Novedad / Retraso</option>
+              </select>
+              <i data-lucide="chevron-down" class="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"></i>
+            </div>
+          </div>
+
+          <div class="flex justify-end gap-2 pt-1">
+            <button type="button" data-action="clear-filters"
+                    class="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600 transition-all duration-300 ease-out hover:-translate-y-0.5 hover:bg-slate-50">
+              Limpiar
+            </button>
+            <button type="submit"
+                    class="rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white transition-all duration-300 ease-out hover:-translate-y-0.5 hover:bg-brand-dark hover:shadow-md">
+              Aplicar filtros
+            </button>
+          </div>
+        </form>
+      </div>
+    </dialog>
+
+    <!-- ==================== DIÁLOGO: PRUEBA DE BOTONES ==================== -->
+    <dialog id="diagnosticsDialog" class="app-dialog" aria-labelledby="diagnosticsTitle">
+      <div class="dialog-panel max-h-[90vh] w-[min(32rem,calc(100vw-1.5rem))] overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-2xl">
+        <div class="flex items-start justify-between gap-2 border-b border-slate-100 px-5 py-4">
+          <div>
+            <p class="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-brand">
+              <i data-lucide="activity" class="h-3.5 w-3.5"></i> Calidad
+            </p>
+            <h3 id="diagnosticsTitle" class="mt-1 text-base font-bold text-slate-900">Prueba de botones y temporizadores</h3>
+          </div>
+          <button type="button" data-action="close-diagnostics" aria-label="Cerrar"
+                  class="rounded-lg p-1.5 text-slate-400 transition-all duration-300 ease-out hover:-translate-y-0.5 hover:bg-slate-100 hover:text-slate-700">
+            <i data-lucide="x" class="h-5 w-5"></i>
+          </button>
+        </div>
+        <div id="diagnosticsBody" class="px-5 py-5 text-sm text-slate-600"></div>
+        <div class="flex justify-end gap-2 border-t border-slate-100 px-5 py-4">
+          <button type="button" data-action="run-diagnostics"
+                  class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-semibold text-slate-600 transition-all duration-300 ease-out hover:-translate-y-0.5 hover:border-brand/30 hover:bg-brand-soft hover:text-brand">
+            <i data-lucide="refresh-cw" class="h-3.5 w-3.5"></i> Volver a probar
+          </button>
+          <button type="button" data-action="close-diagnostics"
+                  class="rounded-xl bg-brand px-4 py-2.5 text-xs font-semibold text-white transition-all duration-300 ease-out hover:-translate-y-0.5 hover:bg-brand-dark">
+            Cerrar
+          </button>
+        </div>
+      </div>
+    </dialog>
+
+    <!-- ==================== DIÁLOGO: CERRAR SESIÓN ==================== -->
+    <dialog id="logoutDialog" class="app-dialog" aria-labelledby="logoutTitle">
+      <div class="dialog-panel w-[min(24rem,calc(100vw-1.5rem))] rounded-2xl border border-slate-200 bg-white shadow-2xl">
+        <div class="px-5 py-5">
+          <div class="flex items-start gap-3">
+            <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-amber-50 text-amber-600">
+              <i data-lucide="alert-triangle" class="h-5 w-5"></i>
+            </span>
+            <div>
+              <h3 id="logoutTitle" class="text-base font-bold text-slate-900">Cerrar sesión</h3>
+              <p class="mt-1 text-sm text-slate-500">¿Seguro que quieres salir del panel? Esta acción es una simulación de la vista previa.</p>
+            </div>
+          </div>
+          <div class="mt-5 flex justify-end gap-2">
+            <button type="button" data-action="close-logout"
+                    class="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600 transition-all duration-300 ease-out hover:-translate-y-0.5 hover:bg-slate-50">
+              Cancelar
+            </button>
+            <button type="button" data-action="confirm-logout"
+                    class="rounded-xl bg-red-600 px-4 py-2.5 text-sm font-semibold text-white transition-all duration-300 ease-out hover:-translate-y-0.5 hover:bg-red-700">
+              Sí, cerrar sesión
+            </button>
+          </div>
+        </div>
+      </div>
+    </dialog>
+
+  </div>
+
+  <noscript>
+    <div class="fixed inset-0 z-[100] flex items-center justify-center bg-white p-6 text-center">
+      <p class="text-slate-700">Este dashboard requiere JavaScript. Actívalo para ver la funcionalidad completa.</p>
+    </div>
+  </noscript>
+
+  <script>
+    'use strict';
+
+    /* ============================================================
+       1. Constantes, estado y datos simulados
+       ============================================================ */
+    const MAP_INTERVAL_MS = 240000;   // 4 minutos
+    const ORDERS_INTERVAL_MS = 30000; // 30 segundos
+    const MIN_DATE = '2024-01-01';
+    const ORDER_STATUS_CYCLE = ['En Camino', 'Entregando', 'En Camino', 'Novedad / Retraso'];
+
+    const state = {
+      period: 'today',            // today | week | month | year | custom
+      dateFrom: '',
+      dateTo: '',
+      tab: 'riders',              // riders | orders
+      feedSearch: '',
+      filterZone: 'all',
+      filterStatus: 'all',
+      readNotifications: new Set(),
+      openMenu: null,             // notifications | profile | mobile | null
+    };
+
+    /* Métricas simuladas por periodo. La suma de categorías coincide con el total
+       y la suma de franjas horarias también coincide con el total. */
+    const PERIOD_METRICS = {
+      today: { total: 186, efficiency: 97.4, avgTime: 24, delivered: 142, transit: 28, issues: 4, pending: 12, hourly: [14, 22, 29, 35, 26, 38, 16, 6] },
+      week: { total: 1248, efficiency: 96.8, avgTime: 26, delivered: 982, transit: 156, issues: 22, pending: 88, hourly: [96, 148, 192, 214, 168, 226, 134, 70] },
+      month: { total: 5482, efficiency: 96.1, avgTime: 27, delivered: 4318, transit: 612, issues: 96, pending: 456, hourly: [420, 610, 780, 900, 720, 980, 690, 382] },
+      year: { total: 63940, efficiency: 95.6, avgTime: 28, delivered: 51200, transit: 6900, issues: 1240, pending: 4600, hourly: [5200, 7400, 9100, 10600, 8400, 11200, 7800, 4240] },
+    };
+
+    const PERIOD_META = {
+      today: { label: 'Hoy', suffix: 'del Día' },
+      week: { label: 'Esta Semana', suffix: 'de la Semana' },
+      month: { label: 'Mes', suffix: 'del Mes' },
+      year: { label: 'Año', suffix: 'del Año' },
+      custom: { label: 'Personalizado', suffix: 'del Periodo' },
+    };
+
+    const HOURLY_SLOTS = ['06:00', '08:00', '10:00', '12:00', '14:00', '16:00', '18:00', '20:00'];
+
+    /* Domiciliarios, rutas simuladas y pedidos activos */
+    const riders = [
+      {
+        id: 'R-01', name: 'Juan Pérez', vehicle: 'Moto • A&C-104', phone: '+57 300 104 2210', avgTime: '30 min', zone: 'Centro',
+        path: [[6.2518, -75.5636], [6.2492, -75.5701], [6.2465, -75.5762], [6.2432, -75.5820], [6.2402, -75.5880]],
+        waypointIndex: 2, direction: 1,
+        orders: [
+          { id: 'A0115336', customer: 'María López', route: 'Centro → Laureles', stage: 0, eta: '25 min', priority: 'Alta' },
+          { id: 'A0115337', customer: 'Andrés Mejía', route: 'Laureles → Estadio', stage: 0, eta: '32 min', priority: 'Media' },
+          { id: 'A0115338', customer: 'Carolina Ruiz', route: 'Suramericana → Centro', stage: 0, eta: '18 min', priority: 'Media' },
+        ],
+      },
+      {
+        id: 'R-02', name: 'Carlos Mendoza', vehicle: 'Moto • A&C-208', phone: '+57 300 208 4412', avgTime: '24 min', zone: 'El Poblado',
+        path: [[6.2250, -75.5710], [6.2165, -75.5682], [6.2088, -75.5659], [6.2015, -75.5632], [6.1948, -75.5608]],
+        waypointIndex: 2, direction: 1,
+        orders: [
+          { id: '0046663', customer: 'Andrés Ramírez', route: 'Calle 10 #43, El Poblado', stage: 1, eta: '12 min', priority: 'Alta' },
+        ],
+      },
+      {
+        id: 'R-03', name: 'Sofía Restrepo', vehicle: 'Moto • A&C-312', phone: '+57 300 312 7781', avgTime: '28 min', zone: 'Envigado',
+        path: [[6.1695, -75.5912], [6.1724, -75.5895], [6.1755, -75.5880], [6.1802, -75.5848], [6.1850, -75.5815]],
+        waypointIndex: 2, direction: 1,
+        orders: [
+          { id: 'A0N7906', customer: 'Laura Gómez', route: 'Envigado → El Poblado', stage: 3, eta: '35 min', priority: 'Alta' },
+          { id: 'A0N7907', customer: 'Camilo Torres', route: 'Envigado → Sabaneta', stage: 0, eta: '22 min', priority: 'Media' },
+        ],
+      },
+      {
+        id: 'R-04', name: 'Diego Gómez', vehicle: 'Moto • A&C-419', phone: '+57 300 419 6650', avgTime: '22 min', zone: 'Belén',
+        path: [[6.2280, -75.6010], [6.2302, -75.5980], [6.2320, -75.5950], [6.2360, -75.5900], [6.2400, -75.5845]],
+        waypointIndex: 2, direction: 1,
+        orders: [
+          { id: 'A0C16002', customer: 'Diana Muñoz', route: 'Belén → Centro', stage: 0, eta: '20 min', priority: 'Media' },
+          { id: 'A0C16003', customer: 'Jorge Restrepo', route: 'Belén → La América', stage: 2, eta: '28 min', priority: 'Baja' },
+          { id: 'A0C16004', customer: 'Paula Vélez', route: 'Belén → Robledo', stage: 0, eta: '30 min', priority: 'Media' },
+          { id: 'A0C16005', customer: 'Esteban Ruiz', route: 'Belén → Laureles', stage: 0, eta: '24 min', priority: 'Baja' },
+        ],
+      },
+    ];
+
+    /* Inicializar estado derivado de los datos */
+    riders.forEach((rider) => {
+      rider.coords = rider.path[rider.waypointIndex].slice();
+      rider.lastUpdatedAt = new Date();
+      rider.orders.forEach((order) => {
+        order.status = ORDER_STATUS_CYCLE[order.stage % ORDER_STATUS_CYCLE.length];
+      });
+    });
+
+    /* Mapa y temporizadores */
+    let map = null;
+    const markers = new Map();
+    const polylines = new Map();
+    let mapTimerId = null;
+    let ordersTimerId = null;
+    let lastMapSyncAt = Date.now();
+    let lastOrdersSyncAt = Date.now();
+    let listenersReady = false;
+
+    /* ============================================================
+       2. Utilidades generales
+       ============================================================ */
+    const $ = (id) => document.getElementById(id);
+    const qs = (selector, root = document) => root.querySelector(selector);
+    const qsa = (selector, root = document) => Array.from(root.querySelectorAll(selector));
+
+    function escapeHtml(value) {
+      return String(value ?? '').replace(/[&<>"']/g, (character) => (
+        { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[character]
+      ));
+    }
+
+    function refreshIcons() {
+      if (window.lucide && typeof window.lucide.createIcons === 'function') {
+        window.lucide.createIcons();
+      }
+    }
+
+    function formatNumber(value) {
+      return new Intl.NumberFormat('es-CO').format(Math.round(Number(value) || 0));
+    }
+
+    function formatCompact(value) {
+      const number = Number(value) || 0;
+      if (Math.abs(number) >= 1000000) {
+        return (number / 1000000).toLocaleString('es-CO', { maximumFractionDigits: 1 }) + 'M';
+      }
+      if (Math.abs(number) >= 1000) {
+        return (number / 1000).toLocaleString('es-CO', { maximumFractionDigits: 1 }) + 'k';
+      }
+      return formatNumber(Math.round(number));
+    }
+
+    function formatTime(date) {
+      const value = date instanceof Date ? date : new Date(date);
+      if (Number.isNaN(value.getTime())) return '—';
+      return value.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    }
+
+    function formatMMSS(remainingMs) {
+      const totalSeconds = Math.max(0, Math.ceil(remainingMs / 1000));
+      const minutes = Math.floor(totalSeconds / 60);
+      const seconds = totalSeconds % 60;
+      return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+    }
+
+    function formatAgo(ms) {
+      const seconds = Math.max(0, Math.floor(ms / 1000));
+      if (seconds < 60) return `hace ${seconds} s`;
+      const minutes = Math.floor(seconds / 60);
+      if (minutes < 60) return `hace ${minutes} min`;
+      const hours = Math.floor(minutes / 60);
+      if (hours < 24) return `hace ${hours} h`;
+      return `hace ${Math.floor(hours / 24)} d`;
+    }
+
+    function formatRelative(ms) {
+      const text = formatAgo(ms);
+      return text.charAt(0).toUpperCase() + text.slice(1);
+    }
+
+    function getInitials(name) {
+      return String(name || '')
+        .split(/\s+/)
+        .filter(Boolean)
+        .slice(0, 2)
+        .map((part) => part[0])
+        .join('')
+        .toUpperCase() || '—';
+    }
+
+    function startOfDay(date) {
+      const copy = new Date(date);
+      copy.setHours(0, 0, 0, 0);
+      return copy;
+    }
+
+    function toInputDate(date) {
+      const value = startOfDay(date);
+      const year = value.getFullYear();
+      const month = String(value.getMonth() + 1).padStart(2, '0');
+      const day = String(value.getDate()).padStart(2, '0');
+      return `${year}-${month}-${day}`;
+    }
+
+    function fromInputDate(value) {
+      const [year, month, day] = String(value).split('-').map(Number);
+      return new Date(year, (month || 1) - 1, day || 1);
+    }
+
+    function addDays(date, days) {
+      const copy = startOfDay(date);
+      copy.setDate(copy.getDate() + days);
+      return copy;
+    }
+
+    function daysInclusive(fromValue, toValue) {
+      const from = startOfDay(fromInputDate(fromValue));
+      const to = startOfDay(fromInputDate(toValue));
+      return Math.max(1, Math.round((to.getTime() - from.getTime()) / 86400000) + 1);
+    }
+
+    function formatRangeLabel(fromValue, toValue) {
+      if (!fromValue || !toValue) return '—';
+      const from = fromInputDate(fromValue);
+      const to = fromInputDate(toValue);
+      if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime())) return '—';
+      if (fromValue === toValue) {
+        return from.toLocaleDateString('es-CO', { day: 'numeric', month: 'short', year: 'numeric' });
+      }
+      const sameYear = from.getFullYear() === to.getFullYear();
+      const fromLabel = from.toLocaleDateString('es-CO', sameYear
+        ? { day: 'numeric', month: 'short' }
+        : { day: 'numeric', month: 'short', year: 'numeric' });
+      const toLabel = to.toLocaleDateString('es-CO', { day: 'numeric', month: 'short', year: 'numeric' });
+      return `${fromLabel} – ${toLabel}`;
+    }
+
+    function getPresetRange(period) {
+      const today = startOfDay(new Date());
+      if (period === 'today') return { from: toInputDate(today), to: toInputDate(today) };
+      if (period === 'week') {
+        const weekday = today.getDay(); // 0 domingo .. 6 sábado
+        const diffToMonday = (weekday + 6) % 7;
+        return { from: toInputDate(addDays(today, -diffToMonday)), to: toInputDate(today) };
+      }
+      if (period === 'month') {
+        const firstDay = new Date(today.getFullYear(), today.getMonth(), 1);
+        return { from: toInputDate(firstDay), to: toInputDate(today) };
+      }
+      if (period === 'year') {
+        const firstDay = new Date(today.getFullYear(), 0, 1);
+        return { from: toInputDate(firstDay), to: toInputDate(today) };
+      }
+      return null;
+    }
+
+    /* ============================================================
+       3. Métricas, filtros temporales y curva de volumen
+       ============================================================ */
+    function currentMetrics() {
+      if (state.period !== 'custom') {
+        const preset = PERIOD_METRICS[state.period] || PERIOD_METRICS.today;
+        return { ...preset, hourly: preset.hourly.slice() };
+      }
+      const days = daysInclusive(state.dateFrom, state.dateTo);
+      const base = PERIOD_METRICS.today;
+      const hourly = base.hourly.map((value) => value * days);
+      const delivered = base.delivered * days;
+      const transit = base.transit * days;
+      const issues = base.issues * days;
+      const pending = base.pending * days;
+      return {
+        total: delivered + transit + issues + pending,
+        efficiency: Math.round((delivered / (delivered + issues)) * 1000) / 10,
+        avgTime: days <= 7 ? 24 : days <= 31 ? 26 : 28,
+        delivered,
+        transit,
+        issues,
+        pending,
+        hourly,
+      };
+    }
+
+    function syncDateInputs() {
+      const fromInput = $('dateFrom');
+      const toInput = $('dateTo');
+      if (fromInput) fromInput.value = state.dateFrom;
+      if (toInput) toInput.value = state.dateTo;
+    }
+
+    function updatePeriodButtons() {
+      qsa('.period-btn').forEach((button) => {
+        const active = button.dataset.period === state.period;
+        button.classList.toggle('is-active', active);
+        button.setAttribute('aria-pressed', String(active));
+      });
+    }
+
+    function updatePeriodTexts() {
+      const meta = PERIOD_META[state.period] || PERIOD_META.today;
+      const rangeLabel = formatRangeLabel(state.dateFrom, state.dateTo);
+      $('volumeSuffix').textContent = meta.suffix;
+      $('volumeSubtitle').textContent = `Resumen operativo consolidado · ${rangeLabel}`;
+      $('chartPeriod').textContent = rangeLabel;
+      $('dateRangeLabel').textContent = rangeLabel;
+    }
+
+    function applyPeriod(period, announce = true) {
+      if (!PERIOD_META[period]) return;
+      state.period = period;
+      if (period !== 'custom') {
+        const range = getPresetRange(period);
+        if (range) {
+          state.dateFrom = range.from;
+          state.dateTo = range.to;
+        }
+      } else if (!state.dateFrom || !state.dateTo) {
+        const range = getPresetRange('today');
+        state.dateFrom = range.from;
+        state.dateTo = range.to;
+      }
+      syncDateInputs();
+      updatePeriodButtons();
+      renderMetrics();
+      if (announce) {
+        const meta = PERIOD_META[period];
+        if (period === 'custom') {
+          showToast('Periodo personalizado activo: ajusta las fechas Desde y Hasta.', 'info');
+          $('dateFrom')?.focus();
+        } else {
+          showToast(`Periodo actualizado: ${meta.label} (${formatRangeLabel(state.dateFrom, state.dateTo)}).`, 'success');
+        }
+      }
+    }
+
+    function handleDateChange(which, value) {
+      if (!value) return;
+      const todayValue = toInputDate(new Date());
+      let nextFrom = which === 'from' ? value : state.dateFrom;
+      let nextTo = which === 'to' ? value : state.dateTo;
+      if (!nextFrom) nextFrom = todayValue;
+      if (!nextTo) nextTo = todayValue;
+      if (nextFrom < MIN_DATE) nextFrom = MIN_DATE;
+      if (nextTo < MIN_DATE) nextTo = MIN_DATE;
+      if (nextFrom > todayValue) nextFrom = todayValue;
+      if (nextTo > todayValue) nextTo = todayValue;
+      let swapped = false;
+      if (nextFrom > nextTo) {
+        const temp = nextFrom;
+        nextFrom = nextTo;
+        nextTo = temp;
+        swapped = true;
+      }
+      state.dateFrom = nextFrom;
+      state.dateTo = nextTo;
+      state.period = 'custom';
+      syncDateInputs();
+      updatePeriodButtons();
+      renderMetrics();
+      showToast(
+        swapped
+          ? 'Rango ajustado: "Desde" no puede ser mayor que "Hasta".'
+          : `Rango personalizado aplicado: ${formatRangeLabel(nextFrom, nextTo)}.`,
+        swapped ? 'info' : 'success'
+      );
+    }
+
+    function niceMax(value) {
+      if (!value || value <= 0) return 1;
+      const magnitude = Math.pow(10, Math.floor(Math.log10(value)));
+      const multipliers = [1, 1.2, 1.5, 2, 2.4, 2.5, 3, 4, 5, 6, 8, 10, 12];
+      const target = value * 1.05;
+      for (const multiplier of multipliers) {
+        const candidate = multiplier * magnitude;
+        if (candidate >= target) return candidate;
+      }
+      return 10 * magnitude;
+    }
+
+    function smoothPath(points) {
+      if (!points.length) return '';
+      if (points.length === 1) return `M ${points[0].x} ${points[0].y}`;
+      let path = `M ${points[0].x.toFixed(2)} ${points[0].y.toFixed(2)}`;
+      for (let index = 0; index < points.length - 1; index += 1) {
+        const p0 = points[index - 1] || points[index];
+        const p1 = points[index];
+        const p2 = points[index + 1];
+        const p3 = points[index + 2] || p2;
+        const cp1x = p1.x + (p2.x - p0.x) / 6;
+        const cp1y = p1.y + (p2.y - p0.y) / 6;
+        const cp2x = p2.x - (p3.x - p1.x) / 6;
+        const cp2y = p2.y - (p3.y - p1.y) / 6;
+        path += ` C ${cp1x.toFixed(2)} ${cp1y.toFixed(2)}, ${cp2x.toFixed(2)} ${cp2y.toFixed(2)}, ${p2.x.toFixed(2)} ${p2.y.toFixed(2)}`;
+      }
+      return path;
+    }
+
+    function renderVolumeChart(metrics) {
+      const container = $('hourlyChart');
+      if (!container) return;
+
+      /* En pantallas pequeñas se usa un viewBox más angosto para que toda la
+         curva y sus etiquetas queden visibles sin desplazamiento horizontal. */
+      const compact = window.innerWidth < 640;
+      const values = metrics.hourly;
+      const width = compact ? 400 : 720;
+      const height = compact ? 204 : 230;
+      const padLeft = compact ? 34 : 56;
+      const padRight = compact ? 8 : 18;
+      const padTop = compact ? 18 : 26;
+      const padBottom = compact ? 36 : 42;
+      const plotWidth = width - padLeft - padRight;
+      const plotHeight = height - padTop - padBottom;
+      const baselineY = padTop + plotHeight;
+      const maxValue = Math.max(...values, 1);
+      const yMax = niceMax(maxValue);
+
+      const points = values.map((value, index) => ({
+        value,
+        label: HOURLY_SLOTS[index],
+        x: padLeft + (plotWidth * index) / (values.length - 1),
+        y: padTop + plotHeight - (value / yMax) * plotHeight,
+      }));
+
+      const linePath = smoothPath(points);
+      const areaPath = `${linePath} L ${points[points.length - 1].x.toFixed(2)} ${baselineY} L ${points[0].x.toFixed(2)} ${baselineY} Z`;
+
+      const grid = [0, 0.25, 0.5, 0.75, 1].map((fraction) => {
+        const y = padTop + plotHeight - fraction * plotHeight;
+        const value = yMax * fraction;
+        return `
+          <line x1="${padLeft}" y1="${y.toFixed(2)}" x2="${width - padRight}" y2="${y.toFixed(2)}" stroke="#e2e8f0" stroke-width="1" ${fraction === 0 ? '' : 'stroke-dasharray="4 5"'} />
+          <text x="${padLeft - (compact ? 5 : 9)}" y="${(y + 3.5).toFixed(2)}" text-anchor="end" font-size="${compact ? 9 : 10}" fill="#94a3b8">${formatCompact(value)}</text>`;
+      }).join('');
+
+      const markers = points.map((point) => `
+        <g class="chart-point-group">
+          <circle cx="${point.x.toFixed(2)}" cy="${point.y.toFixed(2)}" r="13" fill="transparent" />
+          <circle class="chart-point" cx="${point.x.toFixed(2)}" cy="${point.y.toFixed(2)}" r="4" fill="#ffffff" stroke="#FF6B00" stroke-width="2.5">
+            <title>${point.label} · ${formatNumber(point.value)} entregas</title>
+          </circle>
+          <text x="${point.x.toFixed(2)}" y="${Math.max(compact ? 10 : 14, point.y - (compact ? 7 : 10)).toFixed(2)}" text-anchor="middle" font-size="${compact ? 9.5 : 10}" font-weight="700" fill="#334155">${formatCompact(point.value)}</text>
+          <text x="${point.x.toFixed(2)}" y="${height - 12}" text-anchor="middle" font-size="${compact ? 9.5 : 10.5}" font-weight="600" fill="#64748b">${point.label}</text>
+        </g>`).join('');
+
+      container.innerHTML = `
+        <svg viewBox="0 0 ${width} ${height}" class="w-full h-auto" role="img" preserveAspectRatio="xMidYMid meet"
+             aria-label="Distribución de entregas por franja horaria. Total del periodo: ${formatNumber(metrics.total)} entregas.">
+          <defs>
+            <linearGradient id="volumeGradient" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#FF6B00" stop-opacity="0.28" />
+              <stop offset="100%" stop-color="#FF6B00" stop-opacity="0.02" />
+            </linearGradient>
+          </defs>
+          ${grid}
+          <path d="${areaPath}" fill="url(#volumeGradient)" />
+          <path d="${linePath}" fill="none" stroke="#FF6B00" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+          ${markers}
+        </svg>`;
+    }
+
+    function renderMetrics() {
+      const metrics = currentMetrics();
+      $('kpiTotalOrders').textContent = formatNumber(metrics.total);
+      $('kpiEfficiency').textContent = `${metrics.efficiency.toFixed(1)}%`;
+      $('kpiAvgTime').textContent = `${metrics.avgTime} min`;
+      $('legendDelivered').textContent = formatNumber(metrics.delivered);
+      $('legendTransit').textContent = formatNumber(metrics.transit);
+      $('legendIssues').textContent = formatNumber(metrics.issues);
+      $('legendPending').textContent = formatNumber(metrics.pending);
+      updatePeriodTexts();
+      renderVolumeChart(metrics);
+    }
+
+    /* ============================================================
+       4. Lógica de domiciliarios, pedidos y filtros
+       ============================================================ */
+    function allOrders() {
+      return riders.flatMap((rider) => rider.orders.map((order) => ({ order, rider })));
+    }
+
+    function riderStatus(rider) {
+      const statuses = rider.orders.map((order) => order.status);
+      if (statuses.includes('Novedad / Retraso')) return 'Novedad / Retraso';
+      if (statuses.includes('Entregando')) return 'Entregando';
+      return 'En Camino';
+    }
+
+    /* Domiciliarios visibles en el mapa y en el contador (filtros avanzados) */
+    function mapVisibleRiders() {
+      return riders.filter((rider) => {
+        if (state.filterZone !== 'all' && rider.zone !== state.filterZone) return false;
+        if (state.filterStatus !== 'all') {
+          const matchesRider = riderStatus(rider) === state.filterStatus;
+          const matchesOrder = rider.orders.some((order) => order.status === state.filterStatus);
+          if (!matchesRider && !matchesOrder) return false;
+        }
+        return true;
+      });
+    }
+
+    function statusBadgeClass(status) {
+      if (status === 'Entregando') return 'border-emerald-200 bg-emerald-50 text-emerald-700';
+      if (status === 'Novedad / Retraso') return 'border-amber-200 bg-amber-50 text-amber-700';
+      return 'border-brand/20 bg-brand-soft text-brand';
+    }
+
+    function priorityBadgeClass(priority) {
+      if (priority === 'Alta') return 'border-red-200 bg-red-50 text-red-600';
+      if (priority === 'Baja') return 'border-slate-200 bg-slate-100 text-slate-500';
+      return 'border-amber-200 bg-amber-50 text-amber-700';
+    }
+
+    function notificationToneClass(tone) {
+      if (tone === 'amber') return 'bg-amber-50 text-amber-600';
+      if (tone === 'sky') return 'bg-sky-50 text-sky-600';
+      if (tone === 'emerald') return 'bg-emerald-50 text-emerald-600';
+      return 'bg-brand-soft text-brand';
+    }
+
+    function riderSearchText(rider) {
+      return [
+        rider.id,
+        rider.name,
+        rider.vehicle,
+        rider.zone,
+        rider.status || riderStatus(rider),
+        rider.phone,
+        ...rider.orders.flatMap((order) => [order.id, order.customer, order.route, order.status, order.priority]),
+      ].join(' ').toLowerCase();
+    }
+
+    function feedRiders() {
+      const query = state.feedSearch.trim().toLowerCase();
+      return riders.filter((rider) => {
+        if (state.filterZone !== 'all' && rider.zone !== state.filterZone) return false;
+        if (state.filterStatus !== 'all' && riderStatus(rider) !== state.filterStatus) return false;
+        if (!query) return true;
+        return riderSearchText(rider).includes(query);
+      });
+    }
+
+    function feedOrders() {
+      const query = state.feedSearch.trim().toLowerCase();
+      return allOrders().filter(({ order, rider }) => {
+        if (state.filterZone !== 'all' && rider.zone !== state.filterZone) return false;
+        if (state.filterStatus !== 'all' && order.status !== state.filterStatus) return false;
+        if (!query) return true;
+        return [
+          order.id, order.customer, order.route, order.status, order.priority,
+          rider.id, rider.name, rider.vehicle, rider.zone,
+        ].join(' ').toLowerCase().includes(query);
+      });
+    }
+
+    function renderRiderCard(rider) {
+      const status = riderStatus(rider);
+      const primaryOrder = rider.orders.find((order) => order.status === 'Novedad / Retraso')
+        || rider.orders.find((order) => order.status === 'Entregando')
+        || rider.orders[0];
+      return `
+        <article class="rounded-2xl border border-slate-200/80 bg-white p-4 transition-all duration-300 ease-out hover:-translate-y-0.5 hover:border-brand/40 hover:shadow-md" data-rider-card="${escapeHtml(rider.id)}">
+          <div class="flex items-start justify-between gap-2">
+            <div class="flex items-center gap-3">
+              <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-slate-100 text-xs font-bold text-slate-700">${escapeHtml(getInitials(rider.name))}</div>
+              <div>
+                <h4 class="text-sm font-bold leading-tight text-slate-900">${escapeHtml(rider.name)}</h4>
+                <p class="text-[11px] text-slate-500">${escapeHtml(rider.vehicle)} · ${escapeHtml(rider.id)}</p>
+              </div>
+            </div>
+            <div class="text-right">
+              <span class="inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${statusBadgeClass(status)}">${escapeHtml(status)}</span>
+              <p class="mt-1 text-[11px] text-slate-500">${rider.orders.length} ${rider.orders.length === 1 ? 'pedido activo' : 'pedidos activos'}</p>
+            </div>
+          </div>
+
+          <div class="mt-3 grid grid-cols-2 gap-2 border-t border-slate-100 pt-3 text-xs text-slate-600">
+            <div class="flex items-center gap-1.5">
+              <i data-lucide="clock" class="h-3.5 w-3.5 text-slate-400"></i>
+              <span>Tiempo prom. ${escapeHtml(rider.avgTime)}</span>
+            </div>
+            <div class="flex items-center gap-1.5 font-semibold text-slate-800">
+              <i data-lucide="package" class="h-3.5 w-3.5 text-brand"></i>
+              <span>Pedido ${escapeHtml(primaryOrder ? primaryOrder.id : '—')}</span>
+            </div>
+            <div class="col-span-2 flex items-center gap-1.5 text-slate-500">
+              <i data-lucide="map-pin" class="h-3.5 w-3.5 shrink-0 text-slate-400"></i>
+              <span class="truncate">${escapeHtml(primaryOrder ? primaryOrder.route : 'Sin ruta activa')} · ${escapeHtml(rider.zone)}</span>
+            </div>
+          </div>
+
+          <div class="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
+            <span class="text-[11px] text-slate-400">Última actualización: <span data-rider-updated="${escapeHtml(rider.id)}">${rider.lastUpdatedAt ? formatTime(rider.lastUpdatedAt) : '—'}</span></span>
+            <div class="flex items-center gap-2">
+              <button type="button" data-action="open-route" data-rider="${escapeHtml(rider.id)}"
+                      class="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 transition-all duration-300 ease-out hover:-translate-y-0.5 hover:border-brand/30 hover:bg-brand-soft hover:text-brand">
+                <i data-lucide="route" class="h-3.5 w-3.5"></i><span>Ver Ruta</span>
+              </button>
+              <button type="button" data-action="open-contact" data-rider="${escapeHtml(rider.id)}"
+                      class="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 transition-all duration-300 ease-out hover:-translate-y-0.5 hover:bg-slate-100 hover:text-slate-900">
+                <i data-lucide="phone" class="h-3.5 w-3.5"></i><span>Contactar</span>
+              </button>
+            </div>
+          </div>
+        </article>`;
+    }
+
+    function renderOrderCard(order, rider) {
+      const priority = order.priority || 'Media';
+      return `
+        <article class="rounded-2xl border border-slate-200/80 bg-white p-4 transition-all duration-300 ease-out hover:-translate-y-0.5 hover:border-brand/40 hover:shadow-md" data-order-card="${escapeHtml(order.id)}" data-rider-card="${escapeHtml(rider.id)}">
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-center gap-2">
+                <h4 class="text-sm font-bold text-slate-900">${escapeHtml(order.id)}</h4>
+                <span class="inline-flex items-center rounded-md border px-1.5 py-0.5 text-[10px] font-semibold ${priorityBadgeClass(priority)}">${escapeHtml(priority)}</span>
+              </div>
+              <p class="mt-1 text-xs text-slate-600">${escapeHtml(order.customer || 'Cliente')}</p>
+              <p class="text-[11px] text-slate-500">${escapeHtml(order.route || 'Sin dirección')}</p>
+            </div>
+            <span class="inline-flex shrink-0 items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${statusBadgeClass(order.status)}">${escapeHtml(order.status)}</span>
+          </div>
+
+          <div class="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
+            <div class="flex min-w-0 items-center gap-2">
+              <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-slate-100 text-[10px] font-bold text-slate-700">${escapeHtml(getInitials(rider.name))}</span>
+              <span class="min-w-0">
+                <span class="block truncate text-xs font-semibold text-slate-800">${escapeHtml(rider.name)}</span>
+                <span class="block truncate text-[11px] text-slate-500">${escapeHtml(rider.vehicle)} · Zona ${escapeHtml(rider.zone)}</span>
+              </span>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" data-action="open-route" data-rider="${escapeHtml(rider.id)}"
+                      class="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 transition-all duration-300 ease-out hover:-translate-y-0.5 hover:border-brand/30 hover:bg-brand-soft hover:text-brand">
+                <i data-lucide="route" class="h-3.5 w-3.5"></i><span>Ver Ruta</span>
+              </button>
+              <button type="button" data-action="open-contact" data-rider="${escapeHtml(rider.id)}"
+                      class="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 transition-all duration-300 ease-out hover:-translate-y-0.5 hover:bg-slate-100 hover:text-slate-900">
+                <i data-lucide="phone" class="h-3.5 w-3.5"></i><span>Contactar</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-400">
+            <i data-lucide="clock" class="h-3.5 w-3.5"></i>
+            <span>ETA ${escapeHtml(order.eta || '20 min')}</span>
+            <span>·</span>
+            <span>Zona ${escapeHtml(rider.zone)}</span>
+            <span>·</span>
+            <span>${rider.orders.length} ${rider.orders.length === 1 ? 'pedido' : 'pedidos'} del domiciliario</span>
+          </div>
+        </article>`;
+    }
+
+    function emptyFeedHtml() {
+      return `
+        <div class="rounded-2xl border border-dashed border-slate-200 bg-slate-50/60 px-4 py-8 text-center">
+          <i data-lucide="search" class="mx-auto h-5 w-5 text-slate-300"></i>
+          <p class="mt-2 text-xs font-semibold text-slate-600">No se encontraron resultados</p>
+          <p class="mt-1 text-[11px] text-slate-400">Prueba con otra búsqueda o limpia los filtros activos.</p>
+          <button type="button" data-action="reset-feed"
+                  class="mt-3 inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-semibold text-slate-600 transition-all duration-300 ease-out hover:-translate-y-0.5 hover:border-brand/30 hover:text-brand">
+            <i data-lucide="rotate-cw" class="h-3.5 w-3.5"></i><span>Limpiar búsqueda y filtros</span>
+          </button>
+        </div>`;
+    }
+
+    function updateActiveFilterChips() {
+      const row = $('activeFiltersRow');
+      const list = $('activeFiltersList');
+      if (!row || !list) return;
+      const chips = [];
+      if (state.filterZone !== 'all') chips.push(`Zona: ${state.filterZone}`);
+      if (state.filterStatus !== 'all') chips.push(`Estado: ${state.filterStatus}`);
+      if (chips.length) {
+        list.innerHTML = chips.map((chip) => `<span class="rounded-full bg-white px-2 py-0.5 font-semibold text-brand shadow-sm">${escapeHtml(chip)}</span>`).join('');
+        row.classList.remove('hidden');
+        row.classList.add('flex');
+      } else {
+        list.innerHTML = '';
+        row.classList.add('hidden');
+        row.classList.remove('flex');
+      }
+      updateFilterBadge();
+    }
+
+    function updateFilterBadge() {
+      const badge = $('filterCountBadge');
+      if (!badge) return;
+      const count = (state.filterZone !== 'all' ? 1 : 0) + (state.filterStatus !== 'all' ? 1 : 0);
+      badge.textContent = String(count);
+      badge.classList.toggle('hidden', count === 0);
+      badge.classList.toggle('inline-flex', count > 0);
+    }
+
+    function renderFeed() {
+      const container = $('dispatchFeedContainer');
+      if (!container) return;
+
+      const isRiders = state.tab === 'riders';
+      $('tabActiveRiders').classList.toggle('is-active', isRiders);
+      $('tabActiveOrders').classList.toggle('is-active', !isRiders);
+      $('tabActiveRiders').setAttribute('aria-selected', String(isRiders));
+      $('tabActiveOrders').setAttribute('aria-selected', String(!isRiders));
+
+      let html = '';
+      let summary = '';
+      if (isRiders) {
+        const list = feedRiders();
+        html = list.length ? list.map(renderRiderCard).join('') : emptyFeedHtml();
+        summary = `Mostrando ${list.length} de ${riders.length} domiciliarios.`;
+      } else {
+        const list = feedOrders();
+        const total = allOrders().length;
+        html = list.length ? list.map(({ order, rider }) => renderOrderCard(order, rider)).join('') : emptyFeedHtml();
+        summary = `Mostrando ${list.length} de ${total} envíos en curso.`;
+      }
+
+      const previousScroll = container.scrollTop;
+      container.innerHTML = html;
+      container.scrollTop = previousScroll;
+      $('feedSummary').textContent = summary;
+      updateActiveFilterChips();
+      refreshIcons();
+    }
+
+    function updateCounts() {
+      const visible = mapVisibleRiders();
+      const visibleOrders = visible.reduce((total, rider) => total + rider.orders.length, 0);
+      const text = visible.length === riders.length
+        ? `${visible.length} Domiciliario${visible.length === 1 ? '' : 's'} activo${visible.length === 1 ? '' : 's'}`
+        : `${visible.length} de ${riders.length} Domiciliarios activos`;
+      $('activeRidersText').textContent = text;
+      $('inRouteCount').textContent = `${visibleOrders} En ruta`;
+    }
+
+    /* ============================================================
+       5. Mapa Leaflet
+       ============================================================ */
+    function makeRiderIcon(rider) {
+      const status = riderStatus(rider);
+      const pinClass = status === 'Novedad / Retraso' ? 'pin-issue' : status === 'Entregando' ? 'pin-delivering' : '';
+      const firstName = rider.name.split(' ')[0];
+      const html = `<div class="courier-pin ${pinClass}"><span class="pin-dot"></span><span>${escapeHtml(rider.id)}</span><span>•</span><span>${escapeHtml(firstName)}</span></div>`;
+      return L.divIcon({
+        className: 'courier-pin-wrapper',
+        html,
+        iconSize: [132, 30],
+        iconAnchor: [66, 15],
+        popupAnchor: [0, -15],
+      });
+    }
+
+    function popupHtml(rider) {
+      const status = riderStatus(rider);
+      const orderLines = rider.orders.map((order) => `${escapeHtml(order.id)} · ${escapeHtml(order.status)}`).join('<br/>');
+      return `
+        <div style="min-width:190px">
+          <strong>${escapeHtml(rider.name)}</strong>
+          <span style="color:#64748b">(${escapeHtml(rider.id)})</span><br/>
+          ${escapeHtml(rider.vehicle)} · Zona ${escapeHtml(rider.zone)}<br/>
+          Estado: <strong>${escapeHtml(status)}</strong><br/>
+          Pedidos:<br/>${orderLines}<br/>
+          <span style="color:#94a3b8;font-size:11px">Posición ${rider.coords[0].toFixed(5)}, ${rider.coords[1].toFixed(5)} · Actualizado ${rider.lastUpdatedAt ? formatTime(rider.lastUpdatedAt) : '—'}</span>
+        </div>`;
+    }
+
+    function initMap() {
+      const container = $('dispatchMap');
+      if (!container) return;
+      if (!window.L) {
+        container.innerHTML = `<div class="flex h-full min-h-[300px] items-center justify-center bg-slate-100 p-6 text-center text-xs text-slate-500">No se pudo cargar el mapa interactivo. Revisa tu conexión a internet y recarga la página.</div>`;
+        showToast('No se pudo cargar el mapa interactivo (Leaflet).', 'warning');
+        return;
+      }
+
+      map = L.map('dispatchMap', { zoomControl: true, scrollWheelZoom: false });
+
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a>',
+      }).addTo(map);
+
+      if (typeof L.control.scale === 'function') {
+        L.control.scale({ imperial: false, position: 'bottomleft' }).addTo(map);
+      }
+
+      riders.forEach((rider) => {
+        const line = L.polyline(rider.path, {
+          color: riderStatus(rider) === 'Novedad / Retraso' ? '#F59E0B' : '#FF6B00',
+          weight: 4,
+          opacity: 0.78,
+          lineCap: 'round',
+          lineJoin: 'round',
+        }).addTo(map);
+        polylines.set(rider.id, line);
+
+        const marker = L.marker(rider.coords, {
+          icon: makeRiderIcon(rider),
+          keyboard: false,
+          title: `${rider.name} · ${rider.id}`,
+        })
+          .bindPopup(popupHtml(rider), { closeButton: true, autoPan: true, maxWidth: 300 })
+          .addTo(map);
+        markers.set(rider.id, marker);
+      });
+
+      if (riders.length > 1) {
+        map.fitBounds(L.latLngBounds(riders.map((rider) => rider.coords)).pad(0.22));
+      } else if (riders.length === 1) {
+        map.setView(riders[0].coords, 14);
+      } else {
+        map.setView([6.218, -75.576], 12);
+      }
+
+      setTimeout(() => { if (map) map.invalidateSize(); }, 250);
+      window.addEventListener('resize', () => { if (map) map.invalidateSize(); });
+    }
+
+    function refreshRiderMarkers() {
+      riders.forEach((rider) => {
+        const marker = markers.get(rider.id);
+        const line = polylines.get(rider.id);
+        const status = riderStatus(rider);
+        if (marker) {
+          marker.setIcon(makeRiderIcon(rider));
+          marker.setPopupContent(popupHtml(rider));
+        }
+        if (line) {
+          line.setStyle({ color: status === 'Novedad / Retraso' ? '#F59E0B' : '#FF6B00' });
+        }
+      });
+    }
+
+    function syncMapVisibility() {
+      const overlay = $('mapEmptyOverlay');
+      const visible = mapVisibleRiders();
+      const visibleIds = new Set(visible.map((rider) => rider.id));
+
+      if (map) {
+        riders.forEach((rider) => {
+          const marker = markers.get(rider.id);
+          const line = polylines.get(rider.id);
+          const shouldShow = visibleIds.has(rider.id);
+          if (marker) {
+            if (shouldShow && !map.hasLayer(marker)) marker.addTo(map);
+            if (!shouldShow && map.hasLayer(marker)) map.removeLayer(marker);
+          }
+          if (line) {
+            if (shouldShow && !map.hasLayer(line)) line.addTo(map);
+            if (!shouldShow && map.hasLayer(line)) map.removeLayer(line);
+          }
+        });
+      }
+
+      if (overlay) {
+        if (visible.length === 0) {
+          overlay.classList.remove('hidden');
+          overlay.classList.add('flex');
+        } else {
+          overlay.classList.add('hidden');
+          overlay.classList.remove('flex');
+        }
+      }
+    }
+
+    function fitFleet(announce = false) {
+      if (!map) {
+        if (announce) showToast('El mapa no está disponible en este momento.', 'warning');
+        return;
+      }
+      const visible = mapVisibleRiders();
+      map.closePopup();
+      if (visible.length === 0) {
+        map.setView([6.218, -75.576], 12);
+        if (announce) showToast('No hay domiciliarios visibles con los filtros actuales.', 'info');
+        return;
+      }
+      if (visible.length === 1) {
+        map.setView(visible[0].coords, 14, { animate: true });
+      } else {
+        map.fitBounds(L.latLngBounds(visible.map((rider) => rider.coords)).pad(0.22), { animate: true });
+      }
+      if (announce) showToast('Mapa centrado en la flota visible.', 'success');
+    }
+
+    function advanceRider(rider) {
+      let next = rider.waypointIndex + rider.direction;
+      if (next >= rider.path.length) {
+        rider.direction = -1;
+        next = rider.waypointIndex - 1;
+      } else if (next < 0) {
+        rider.direction = 1;
+        next = rider.waypointIndex + 1;
+      }
+      rider.waypointIndex = Math.max(0, Math.min(rider.path.length - 1, next));
+      rider.coords = rider.path[rider.waypointIndex].slice();
+    }
+
+    function updateMapLocations(reason = 'Automático (4 min)') {
+      const now = new Date();
+      riders.forEach((rider) => {
+        advanceRider(rider);
+        rider.lastUpdatedAt = now;
+
+        const marker = markers.get(rider.id);
+        if (marker) {
+          marker.setLatLng(rider.coords);
+          marker.setIcon(makeRiderIcon(rider));
+          marker.setPopupContent(popupHtml(rider));
+        }
+
+        const updatedEl = qs(`[data-rider-updated="${rider.id}"]`);
+        if (updatedEl) updatedEl.textContent = formatTime(now);
+      });
+
+      lastMapSyncAt = Date.now();
+      updateTimersUI();
+      showToast(`Mapa actualizado: nuevas ubicaciones de ${riders.length} domiciliarios (${reason}).`, 'success');
+    }
+
+    function updateOrderStatuses(reason = 'Automático (30 s)') {
+      riders.forEach((rider) => {
+        rider.orders.forEach((order) => {
+          order.stage = ((order.stage ?? 0) + 1) % ORDER_STATUS_CYCLE.length;
+          order.status = ORDER_STATUS_CYCLE[order.stage];
+        });
+      });
+
+      lastOrdersSyncAt = Date.now();
+      updateTimersUI();
+      renderLive();
+      showToast(`Estados de pedidos actualizados (${reason}).`, 'success');
+    }
+
+    function manualMapSync() {
+      updateMapLocations('Manual');
+      restartMapTimer();
+    }
+
+    function manualOrdersSync() {
+      updateOrderStatuses('Manual');
+      restartOrdersTimer();
+    }
+
+    /* ============================================================
+       6. Temporizadores independientes y etiquetas visibles
+       ============================================================ */
+    function restartMapTimer() {
+      if (mapTimerId) clearInterval(mapTimerId);
+      mapTimerId = setInterval(() => updateMapLocations('Automático (4 min)'), MAP_INTERVAL_MS);
+    }
+
+    function restartOrdersTimer() {
+      if (ordersTimerId) clearInterval(ordersTimerId);
+      ordersTimerId = setInterval(() => updateOrderStatuses('Automático (30 s)'), ORDERS_INTERVAL_MS);
+    }
+
+    function startTimers() {
+      lastMapSyncAt = Date.now();
+      lastOrdersSyncAt = Date.now();
+      mapTimerId = setInterval(() => updateMapLocations('Automático (4 min)'), MAP_INTERVAL_MS);
+      ordersTimerId = setInterval(() => updateOrderStatuses('Automático (30 s)'), ORDERS_INTERVAL_MS);
+      updateTimersUI();
+    }
+
+    function updateTimersUI() {
+      const now = Date.now();
+      const mapRemaining = lastMapSyncAt + MAP_INTERVAL_MS - now;
+      const ordersRemaining = lastOrdersSyncAt + ORDERS_INTERVAL_MS - now;
+      qsa('.js-map-countdown').forEach((el) => { el.textContent = formatMMSS(mapRemaining); });
+      qsa('.js-orders-countdown').forEach((el) => { el.textContent = formatMMSS(ordersRemaining); });
+      qsa('.js-map-freshness').forEach((el) => { el.textContent = formatAgo(now - lastMapSyncAt); });
+      qsa('.js-orders-freshness').forEach((el) => { el.textContent = formatAgo(now - lastOrdersSyncAt); });
+    }
+
+    /* ============================================================
+       7. Notificaciones derivadas de la operación
+       ============================================================ */
+    function deriveNotifications() {
+      const list = [];
+
+      riders.forEach((rider) => {
+        rider.orders
+          .filter((order) => order.status === 'Novedad / Retraso')
+          .forEach((order) => {
+            list.push({
+              id: `issue-${order.id}`,
+              icon: 'alert-triangle',
+              tone: 'amber',
+              title: 'Novedad en ruta',
+              body: `${rider.name} reporta retraso en el pedido ${order.id}.`,
+              time: 'Requiere seguimiento',
+            });
+          });
+      });
+
+      list.push({
+        id: 'sync-status',
+        icon: 'refresh-cw',
+        tone: 'sky',
+        title: 'Sincronización automática activa',
+        body: 'Mapa cada 4 min y pedidos cada 30 s.',
+        time: `Última sync ${formatTime(new Date(lastOrdersSyncAt))}`,
+      });
+
+      list.push({
+        id: `fleet-${riders.length}-${allOrders().length}`,
+        icon: 'bike',
+        tone: 'emerald',
+        title: 'Flota operativa',
+        body: `${riders.length} domiciliarios activos y ${allOrders().length} pedidos en curso.`,
+        time: formatRelative(Date.now() - lastOrdersSyncAt),
+      });
+
+      return list;
+    }
+
+    function renderNotifications() {
+      const items = deriveNotifications();
+      const unreadItems = items.filter((item) => !state.readNotifications.has(item.id));
+      const badge = $('notifBadge');
+      const button = $('btnNotifications');
+      const unreadLabel = $('notifUnreadLabel');
+
+      if (badge) {
+        badge.textContent = String(unreadItems.length);
+        badge.classList.toggle('hidden', unreadItems.length === 0);
+        badge.classList.toggle('inline-flex', unreadItems.length > 0);
+      }
+      if (button) {
+        button.setAttribute('aria-label', `Notificaciones${unreadItems.length ? ` (${unreadItems.length} sin leer)` : ''}`);
+      }
+      if (unreadLabel) {
+        unreadLabel.textContent = unreadItems.length ? `${unreadItems.length} sin leer` : 'Todo al día';
+      }
+
+      const list = $('notificationsList');
+      if (!list) return;
+      list.innerHTML = items.length
+        ? items.map((item) => {
+            const isRead = state.readNotifications.has(item.id);
+            return `
+              <button type="button" data-action="read-notification" data-id="${escapeHtml(item.id)}"
+                      class="flex w-full items-start gap-3 rounded-xl px-3 py-2.5 text-left transition-colors duration-200 hover:bg-slate-50 ${isRead ? 'opacity-70' : ''}">
+                <span class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${notificationToneClass(item.tone)}">
+                  <i data-lucide="${item.icon}" class="h-4 w-4"></i>
+                </span>
+                <span class="min-w-0 flex-1">
+                  <span class="flex items-center justify-between gap-2">
+                    <span class="text-[13px] font-semibold text-slate-800">${escapeHtml(item.title)}</span>
+                    ${isRead ? '' : '<span class="h-1.5 w-1.5 shrink-0 rounded-full bg-brand"></span>'}
+                  </span>
+                  <span class="mt-0.5 block text-xs text-slate-500">${escapeHtml(item.body)}</span>
+                  <span class="mt-1 block text-[10px] font-medium uppercase tracking-wide text-slate-400">${escapeHtml(item.time)}</span>
+                </span>
+              </button>`;
+          }).join('')
+        : '<p class="px-3 py-6 text-center text-xs text-slate-400">No hay notificaciones.</p>';
+      refreshIcons();
+    }
+
+    /* ============================================================
+       8. Renderizado en vivo
+       ============================================================ */
+    function renderLive() {
+      updateCounts();
+      syncMapVisibility();
+      refreshRiderMarkers();
+      renderFeed();
+      renderNotifications();
+    }
+
+    /* ============================================================
+       9. Menús desplegables (notificaciones, perfil, móvil)
+       ============================================================ */
+    function setOpenMenu(menu) {
+      const next = state.openMenu === menu ? null : menu;
+      state.openMenu = next;
+      const notificationsPanel = $('notificationsPanel');
+      const profilePanel = $('profilePanel');
+      const mobileMenu = $('mobileMenu');
+      if (notificationsPanel) notificationsPanel.classList.toggle('hidden', next !== 'notifications');
+      if (profilePanel) profilePanel.classList.toggle('hidden', next !== 'profile');
+      if (mobileMenu) mobileMenu.classList.toggle('hidden', next !== 'mobile');
+
+      $('btnNotifications')?.setAttribute('aria-expanded', String(next === 'notifications'));
+      $('btnProfile')?.setAttribute('aria-expanded', String(next === 'profile'));
+
+      const mobileButton = $('btnMobileMenu');
+      if (mobileButton) {
+        const isOpen = next === 'mobile';
+        mobileButton.setAttribute('aria-expanded', String(isOpen));
+        mobileButton.setAttribute('aria-label', isOpen ? 'Cerrar menú' : 'Abrir menú');
+        if (mobileButton.dataset.open !== String(isOpen)) {
+          mobileButton.dataset.open = String(isOpen);
+          mobileButton.innerHTML = isOpen
+            ? '<i data-lucide="x" class="h-5 w-5"></i>'
+            : '<i data-lucide="menu" class="h-5 w-5"></i>';
+          refreshIcons();
+        }
+      }
+
+      if (next === 'notifications') renderNotifications();
+    }
+
+    function closeMenus() {
+      if (state.openMenu !== null) setOpenMenu(null);
+    }
+
+    /* ============================================================
+       10. Diálogos y toasts
+       ============================================================ */
+    function openDialog(id) {
+      const dialog = $(id);
+      if (!dialog) return;
+      if (!dialog.open) dialog.showModal();
+      syncBodyLock();
+    }
+
+    function closeDialog(id) {
+      const dialog = $(id);
+      if (dialog && dialog.open) dialog.close();
+      syncBodyLock();
+    }
+
+    function syncBodyLock() {
+      document.body.style.overflow = qs('dialog[open]') ? 'hidden' : '';
+    }
+
+    function openActionDialog({ eyebrow, title, body }) {
+      $('actionEyebrowText').textContent = eyebrow || 'Detalle operativo';
+      $('actionTitle').textContent = title;
+      $('actionBody').innerHTML = body;
+      refreshIcons();
+      openDialog('actionDialog');
+    }
+
+    function showToast(message, tone = 'success') {
+      const toneIcons = {
+        success: 'check-circle-2',
+        info: 'info',
+        warning: 'alert-triangle',
+        error: 'alert-circle',
+      };
+      const icon = toneIcons[tone] || 'info';
+      const stack = $('toastStack');
+      if (!stack) return;
+      const toast = document.createElement('div');
+      toast.className = 'toast-item pointer-events-auto flex max-w-sm items-start gap-2.5 rounded-xl border border-slate-700 bg-navy px-4 py-3 text-xs font-medium text-white shadow-xl';
+      toast.setAttribute('role', tone === 'error' || tone === 'warning' ? 'alert' : 'status');
+      toast.innerHTML = `<i data-lucide="${icon}" class="mt-0.5 h-4 w-4 shrink-0 text-brand"></i><span class="leading-relaxed">${escapeHtml(message)}</span>`;
+      stack.appendChild(toast);
+      refreshIcons();
+      while (stack.children.length > 3) stack.firstElementChild.remove();
+      setTimeout(() => {
+        toast.classList.add('toast-out');
+        setTimeout(() => toast.remove(), 220);
+      }, 3200);
+    }
+
+    /* ============================================================
+       11. Acciones de la interfaz
+       ============================================================ */
+    function actionGoTop() {
+      closeMenus();
+      window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    }
+
+    function actionNav(trigger) {
+      closeMenus();
+      const section = trigger.dataset.section || 'Sección';
+      if (section === 'Dashboard') {
+        showToast('Ya estás en el Dashboard de Despacho y Rutas.', 'info');
+      } else {
+        showToast(`Sección «${section}» no está incluida en esta vista previa del Dashboard.`, 'info');
+      }
+    }
+
+    function actionToggleNotifications() {
+      setOpenMenu('notifications');
+    }
+
+    function actionCloseNotifications() {
+      setOpenMenu(null);
+    }
+
+    function actionReadNotification(trigger) {
+      const id = trigger.dataset.id;
+      if (!id) return;
+      if (!state.readNotifications.has(id)) {
+        state.readNotifications.add(id);
+        renderNotifications();
+        showToast('Notificación marcada como leída.', 'info');
+      }
+    }
+
+    function actionMarkAllRead() {
+      const unread = deriveNotifications().filter((item) => !state.readNotifications.has(item.id));
+      if (!unread.length) {
+        showToast('No tienes notificaciones sin leer.', 'info');
+        return;
+      }
+      unread.forEach((item) => state.readNotifications.add(item.id));
+      renderNotifications();
+      showToast('Todas las notificaciones se marcaron como leídas.', 'success');
+    }
+
+    function actionToggleProfile() {
+      setOpenMenu('profile');
+    }
+
+    function actionOpenProfile() {
+      setOpenMenu(null);
+      openActionDialog({
+        eyebrow: 'Sesión',
+        title: 'Mi perfil',
+        body: `
+          <div class="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+            <span class="flex h-11 w-11 items-center justify-center rounded-full bg-orange-100 text-sm font-bold text-orange-700">AD</span>
+            <div>
+              <p class="text-sm font-bold text-slate-900">Administrador</p>
+              <p class="text-xs text-slate-500">admin@logistica-ac.com</p>
+            </div>
+          </div>
+          <dl class="grid grid-cols-2 gap-2 text-xs">
+            <div class="rounded-xl border border-slate-100 bg-white p-3"><dt class="text-[10px] font-bold uppercase tracking-wide text-slate-400">Rol</dt><dd class="mt-1 font-semibold text-slate-800">Administrador</dd></div>
+            <div class="rounded-xl border border-slate-100 bg-white p-3"><dt class="text-[10px] font-bold uppercase tracking-wide text-slate-400">Empresa</dt><dd class="mt-1 font-semibold text-slate-800">LOGÍSTICA A&amp;C</dd></div>
+            <div class="rounded-xl border border-slate-100 bg-white p-3"><dt class="text-[10px] font-bold uppercase tracking-wide text-slate-400">Estado</dt><dd class="mt-1 inline-flex items-center gap-1.5 font-semibold text-emerald-700"><span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span> Operación activa</dd></div>
+            <div class="rounded-xl border border-slate-100 bg-white p-3"><dt class="text-[10px] font-bold uppercase tracking-wide text-slate-400">Sesión</dt><dd class="mt-1 font-semibold text-slate-800">Vista previa local</dd></div>
+          </dl>`,
+      });
+    }
+
+    function actionOpenPreferences() {
+      setOpenMenu(null);
+      openActionDialog({
+        eyebrow: 'Configuración',
+        title: 'Preferencias de la vista previa',
+        body: `
+          <p>Este dashboard simula la operación en tiempo real. Estas son las preferencias activas:</p>
+          <ul class="space-y-2 text-xs">
+            <li class="flex items-center justify-between gap-3 rounded-xl border border-slate-100 bg-slate-50 px-3 py-2.5"><span>Mapa · actualización automática</span><strong class="text-slate-800">Cada 4 minutos</strong></li>
+            <li class="flex items-center justify-between gap-3 rounded-xl border border-slate-100 bg-slate-50 px-3 py-2.5"><span>Pedidos · sincronización automática</span><strong class="text-slate-800">Cada 30 segundos</strong></li>
+            <li class="flex items-center justify-between gap-3 rounded-xl border border-slate-100 bg-slate-50 px-3 py-2.5"><span>Alertas de novedades</span><strong class="text-slate-800">Activadas</strong></li>
+            <li class="flex items-center justify-between gap-3 rounded-xl border border-slate-100 bg-slate-50 px-3 py-2.5"><span>Periodo por defecto</span><strong class="text-slate-800">Hoy</strong></li>
+          </ul>
+          <p class="text-xs text-slate-400">Puedes probar ambos temporizadores con los botones manuales de la barra de sincronización.</p>`,
+      });
+    }
+
+    function actionOpenLogout() {
+      closeMenus();
+      openDialog('logoutDialog');
+    }
+
+    function actionCloseLogout() {
+      closeDialog('logoutDialog');
+    }
+
+    function actionConfirmLogout() {
+      closeDialog('logoutDialog');
+      showToast('Sesión cerrada correctamente (simulación).', 'success');
+    }
+
+    function actionToggleMobileMenu() {
+      setOpenMenu('mobile');
+    }
+
+    function actionSetPeriod(trigger) {
+      applyPeriod(trigger.dataset.period || 'today');
+      closeMenus();
+    }
+
+    function actionSyncMapNow() {
+      manualMapSync();
+    }
+
+    function actionSyncOrdersNow() {
+      manualOrdersSync();
+    }
+
+    function actionCenterMap() {
+      fitFleet(true);
+    }
+
+    function actionSetTab(trigger) {
+      state.tab = trigger.dataset.tab === 'orders' ? 'orders' : 'riders';
+      renderFeed();
+      showToast(state.tab === 'orders' ? 'Mostrando envíos en curso.' : 'Mostrando domiciliarios activos.', 'info');
+    }
+
+    function populateOrderRiderSelect() {
+      const select = $('orderRider');
+      if (!select) return;
+      select.innerHTML = riders
+        .map((rider) => `<option value="${escapeHtml(rider.id)}">${escapeHtml(rider.name)} · ${escapeHtml(rider.vehicle)}</option>`)
+        .join('');
+    }
+
+    function actionOpenNewOrder() {
+      closeMenus();
+      const form = qs('form[data-form="new-order"]');
+      form?.reset();
+      populateOrderRiderSelect();
+      $('newOrderError')?.classList.add('hidden');
+      openDialog('newOrderDialog');
+      setTimeout(() => $('orderCustomer')?.focus(), 60);
+    }
+
+    function actionCloseNewOrder() {
+      closeDialog('newOrderDialog');
+    }
+
+    function syncFilterFormValues() {
+      const zoneSelect = $('filterZone');
+      const statusSelect = $('filterStatus');
+      if (zoneSelect) zoneSelect.value = state.filterZone;
+      if (statusSelect) statusSelect.value = state.filterStatus;
+    }
+
+    function actionOpenFilters() {
+      closeMenus();
+      syncFilterFormValues();
+      openDialog('filterDialog');
+      setTimeout(() => $('filterZone')?.focus(), 60);
+    }
+
+    function actionCloseFilters() {
+      closeDialog('filterDialog');
+    }
+
+    function resetAdvancedFilters(announce = true) {
+      state.filterZone = 'all';
+      state.filterStatus = 'all';
+      syncFilterFormValues();
+      renderLive();
+      fitFleet(false);
+      if (announce) showToast('Filtros limpiados.', 'info');
+    }
+
+    function actionClearFilters() {
+      closeDialog('filterDialog');
+      resetAdvancedFilters(true);
+    }
+
+    function actionResetFeed() {
+      state.feedSearch = '';
+      state.filterZone = 'all';
+      state.filterStatus = 'all';
+      const searchInput = $('riderSearchInput');
+      if (searchInput) searchInput.value = '';
+      syncFilterFormValues();
+      renderLive();
+      fitFleet(false);
+      showToast('Búsqueda y filtros limpiados.', 'info');
+    }
+
+    function actionOpenRoute(trigger) {
+      const riderId = trigger.dataset.rider;
+      const rider = riders.find((item) => item.id === riderId);
+      if (!rider) return;
+      closeMenus();
+      if (map) {
+        const marker = markers.get(rider.id);
+        if (marker && map.hasLayer(marker)) {
+          map.setView(rider.coords, 14, { animate: true });
+          marker.openPopup();
+        }
+      }
+      const status = riderStatus(rider);
+      const ordersHtml = rider.orders.map((order) => `
+        <li class="flex items-center justify-between gap-2 rounded-lg border border-slate-100 bg-white px-3 py-2 text-xs">
+          <span class="min-w-0">
+            <strong class="text-slate-800">${escapeHtml(order.id)}</strong> · ${escapeHtml(order.customer)}
+            <span class="block text-[11px] text-slate-400">${escapeHtml(order.route)}</span>
+          </span>
+          <span class="shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${statusBadgeClass(order.status)}">${escapeHtml(order.status)}</span>
+        </li>`).join('');
+      openActionDialog({
+        eyebrow: 'Ruta asignada',
+        title: `Ruta de ${rider.name} (${rider.id})`,
+        body: `
+          <div class="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+            <div>
+              <p class="text-sm font-bold text-slate-900">${escapeHtml(rider.name)}</p>
+              <p class="text-xs text-slate-500">${escapeHtml(rider.vehicle)} · Zona ${escapeHtml(rider.zone)}</p>
+            </div>
+            <span class="inline-flex shrink-0 items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${statusBadgeClass(status)}">${escapeHtml(status)}</span>
+          </div>
+          <div class="grid grid-cols-2 gap-2 text-xs">
+            <div class="rounded-xl border border-slate-100 bg-white p-3"><p class="text-[10px] font-bold uppercase tracking-wide text-slate-400">Tiempo promedio</p><p class="mt-1 font-semibold text-slate-800">${escapeHtml(rider.avgTime)}</p></div>
+            <div class="rounded-xl border border-slate-100 bg-white p-3"><p class="text-[10px] font-bold uppercase tracking-wide text-slate-400">Última posición</p><p class="mt-1 font-mono text-[11px] font-semibold text-slate-800">${rider.coords[0].toFixed(5)}, ${rider.coords[1].toFixed(5)}</p></div>
+          </div>
+          <div>
+            <p class="mb-1.5 text-xs font-semibold text-slate-700">Pedidos en curso (${rider.orders.length})</p>
+            <ul class="space-y-1.5">${ordersHtml}</ul>
+          </div>
+          <div class="rounded-xl border border-brand/20 bg-brand-soft p-3 text-xs text-brand">
+            <strong>Trayecto simulado:</strong> ${rider.path.length} puntos de ruta · última actualización de ubicación ${rider.lastUpdatedAt ? formatTime(rider.lastUpdatedAt) : '—'}.
+          </div>`,
+      });
+    }
+
+    function actionOpenContact(trigger) {
+      const riderId = trigger.dataset.rider;
+      const rider = riders.find((item) => item.id === riderId);
+      if (!rider) return;
+      closeMenus();
+      const orderList = rider.orders
+        .map((order) => `<strong>${escapeHtml(order.id)}</strong> (${escapeHtml(order.status)})`)
+        .join(', ');
+      openActionDialog({
+        eyebrow: 'Contacto',
+        title: `Contactar a ${rider.name}`,
+        body: `
+          <div class="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+            <span class="flex h-11 w-11 items-center justify-center rounded-full border border-slate-200 bg-white text-xs font-bold text-slate-700">${escapeHtml(getInitials(rider.name))}</span>
+            <div>
+              <p class="text-sm font-bold text-slate-900">${escapeHtml(rider.name)}</p>
+              <p class="text-xs text-slate-500">${escapeHtml(rider.vehicle)} · ${escapeHtml(rider.id)}</p>
+            </div>
+          </div>
+          <div class="rounded-xl border border-slate-200 bg-white p-3.5">
+            <p class="text-[10px] font-bold uppercase tracking-wide text-slate-400">Teléfono / WhatsApp</p>
+            <p class="mt-1 text-base font-bold text-slate-900">${escapeHtml(rider.phone)}</p>
+            <button type="button" data-action="copy-phone" data-phone="${escapeHtml(rider.phone)}"
+                    class="mt-2 inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 transition-all duration-300 ease-out hover:-translate-y-0.5 hover:border-brand/30 hover:bg-brand-soft hover:text-brand">
+              <i data-lucide="phone" class="h-3.5 w-3.5"></i><span>Copiar número</span>
+            </button>
+          </div>
+          <p class="text-xs text-slate-500"><strong class="text-slate-700">Pedidos asignados:</strong> ${orderList}.</p>
+          <p class="text-xs text-slate-400">Canal de contacto simulado de la vista previa. No se realizan llamadas ni mensajes reales.</p>`,
+      });
+    }
+
+    function actionCopyPhone(trigger) {
+      const phone = trigger.dataset.phone || '';
+      if (!phone) return;
+      const showCopied = () => showToast(`Número copiado: ${phone}`, 'success');
+      const fallbackCopy = () => {
+        try {
+          const area = document.createElement('textarea');
+          area.value = phone;
+          area.style.position = 'fixed';
+          area.style.opacity = '0';
+          document.body.appendChild(area);
+          area.select();
+          const copied = document.execCommand('copy');
+          area.remove();
+          if (copied) showCopied();
+          else showToast(`Número de contacto: ${phone}`, 'info');
+        } catch {
+          showToast(`Número de contacto: ${phone}`, 'info');
+        }
+      };
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(phone).then(showCopied).catch(fallbackCopy);
+      } else {
+        fallbackCopy();
+      }
+    }
+
+    function actionOpenFooter(trigger) {
+      const section = trigger.dataset.footer || 'Información';
+      closeMenus();
+      const bodies = {
+        'Soporte': `<p>¿Necesitas ayuda con el despacho o el monitoreo de rutas?</p><div class="rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs"><p><strong class="text-slate-800">Correo:</strong> soporte@logistica-ac.com</p><p class="mt-1"><strong class="text-slate-800">Horario:</strong> lunes a sábado, 6:00 a.m. – 8:00 p.m.</p><p class="mt-1"><strong class="text-slate-800">Atención:</strong> coordinación de domiciliarios y novedades en ruta.</p></div><p class="text-xs text-slate-400">Vista previa local: el canal de soporte es simulado.</p>`,
+        'Términos y Condiciones': `<p>Esta vista previa del Dashboard de Despacho y Rutas usa datos simulados para demostrar el monitoreo en tiempo real.</p><ul class="list-disc space-y-1 pl-5 text-xs"><li>Los domiciliarios, pedidos, rutas y métricas son de ejemplo.</li><li>Las actualizaciones automáticas del mapa (cada 4 minutos) y de pedidos (cada 30 segundos) son simuladas.</li><li>Los botones de contacto y cierre de sesión no ejecutan acciones reales.</li></ul><p class="text-xs text-slate-400">Al integrar este diseño a la plataforma, estas condiciones se reemplazarán por las políticas oficiales de LOGÍSTICA A&amp;C.</p>`,
+      };
+      openActionDialog({ eyebrow: 'Información', title: section, body: bodies[section] || '<p>Información de la vista previa.</p>' });
+    }
+
+    function actionCloseActionDialog() {
+      closeDialog('actionDialog');
+    }
+
+    function actionRunDiagnostics() {
+      runDiagnostics(true);
+    }
+
+    function actionCloseDiagnostics() {
+      closeDialog('diagnosticsDialog');
+    }
+
+    /* ============================================================
+       12. Formularios
+       ============================================================ */
+    function createUniqueOrderId() {
+      const used = new Set(allOrders().map(({ order }) => order.id));
+      let candidate = '';
+      do {
+        candidate = `AC-${1000 + Math.floor(Math.random() * 9000)}`;
+      } while (used.has(candidate));
+      return candidate;
+    }
+
+    function handleNewOrderSubmit(form) {
+      const customer = ($('orderCustomer')?.value || '').trim();
+      const address = ($('orderAddress')?.value || '').trim();
+      const riderId = $('orderRider')?.value || '';
+      const priority = $('orderPriority')?.value || 'Media';
+      const errorEl = $('newOrderError');
+
+      if (customer.length < 2 || address.length < 4) {
+        if (errorEl) {
+          errorEl.textContent = 'Escribe el nombre del cliente y una dirección o zona válida.';
+          errorEl.classList.remove('hidden');
+        }
+        showToast('Completa los campos obligatorios del pedido.', 'warning');
+        return;
+      }
+
+      const rider = riders.find((item) => item.id === riderId);
+      if (!rider) {
+        if (errorEl) {
+          errorEl.textContent = 'Selecciona un domiciliario válido.';
+          errorEl.classList.remove('hidden');
+        }
+        showToast('Selecciona un domiciliario válido.', 'warning');
+        return;
+      }
+
+      const id = createUniqueOrderId();
+      const order = {
+        id,
+        customer,
+        route: address,
+        status: 'En Camino',
+        stage: 0,
+        eta: '20 min',
+        priority: ['Alta', 'Media', 'Baja'].includes(priority) ? priority : 'Media',
+      };
+      rider.orders.push(order);
+      rider.lastUpdatedAt = new Date();
+
+      if (errorEl) errorEl.classList.add('hidden');
+      closeDialog('newOrderDialog');
+      form.reset();
+
+      /* Limpiar filtros/búsqueda para que el pedido recién creado quede visible */
+      state.tab = 'orders';
+      state.feedSearch = '';
+      state.filterZone = 'all';
+      state.filterStatus = 'all';
+      const searchInput = $('riderSearchInput');
+      if (searchInput) searchInput.value = '';
+      syncFilterFormValues();
+
+      renderLive();
+      showToast(`Pedido ${id} creado y asignado a ${rider.name}.`, 'success');
+    }
+
+    function handleFilterSubmit() {
+      const zone = $('filterZone')?.value || 'all';
+      const status = $('filterStatus')?.value || 'all';
+      state.filterZone = zone;
+      state.filterStatus = status;
+      closeDialog('filterDialog');
+      renderLive();
+      fitFleet(false);
+      const count = (zone !== 'all' ? 1 : 0) + (status !== 'all' ? 1 : 0);
+      showToast(count ? `Filtros aplicados (${count} activo${count === 1 ? '' : 's'}).` : 'Filtros limpiados.', 'success');
+    }
+
+    /* ============================================================
+       13. Búsqueda en el mapa
+       ============================================================ */
+    function handleMapSearch(value) {
+      if (!map) return;
+      const hint = $('mapSearchHint');
+      const query = String(value || '').trim().toLowerCase();
+      if (!query) {
+        if (hint) hint.classList.add('hidden');
+        map.closePopup();
+        fitFleet(false);
+        return;
+      }
+      if (query.length < 2) {
+        if (hint) hint.classList.add('hidden');
+        return;
+      }
+      const match = riders.find((rider) => riderSearchText(rider).includes(query));
+      if (!match) {
+        if (hint) {
+          hint.textContent = `Sin coincidencias para "${value.trim()}". Prueba con un nombre, zona o ID de pedido.`;
+          hint.classList.remove('hidden');
+        }
+        return;
+      }
+      const marker = markers.get(match.id);
+      if (marker && map.hasLayer(marker)) {
+        map.setView(match.coords, 14, { animate: true });
+        marker.openPopup();
+        if (hint) {
+          hint.textContent = `Domiciliario encontrado: ${match.name} (${match.id}) · ${riderStatus(match)}.`;
+          hint.classList.remove('hidden');
+        }
+      } else if (hint) {
+        hint.textContent = `${match.name} coincide, pero está oculto por los filtros activos. Limpia los filtros para verlo en el mapa.`;
+        hint.classList.remove('hidden');
+      }
+    }
+
+    /* ============================================================
+       14. Prueba de botones y temporizadores
+       ============================================================ */
+    function controlLabel(element) {
+      return element.getAttribute('aria-label')
+        || (element.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 44)
+        || element.id
+        || element.tagName.toLowerCase();
+    }
+
+    function runDiagnostics(open = true) {
+      const app = $('appRoot');
+      const excluded = (element) => element.closest('.leaflet-container') || element.closest('#toastStack');
+      const clickables = qsa('button, a[href], [role="button"]', app).filter((element) => !excluded(element));
+      const fields = qsa('input, select, textarea', app).filter((element) => !excluded(element) && element.type !== 'hidden');
+      const forms = qsa('form', app).filter((element) => !excluded(element));
+      const failures = [];
+
+      let buttonsOk = 0;
+      clickables.forEach((element) => {
+        const isSubmit = element.tagName === 'BUTTON' && element.type === 'submit';
+        if (isSubmit) {
+          const form = element.closest('form');
+          const formName = form?.dataset.form;
+          if (formName && formHandlers[formName]) buttonsOk += 1;
+          else failures.push({ label: controlLabel(element), reason: 'Botón de envío sin formulario registrado.' });
+          return;
+        }
+        const action = element.dataset.action;
+        if (action && actions[action]) buttonsOk += 1;
+        else failures.push({ label: controlLabel(element), reason: `Sin acción registrada (${action || 'sin data-action'}).` });
+      });
+
+      let fieldsOk = 0;
+      fields.forEach((element) => {
+        const form = element.closest('form');
+        const hasFormHandler = Boolean(form?.dataset.form && formHandlers[form.dataset.form]);
+        const hasFieldHandler = Boolean(element.dataset.field && fieldHandlers[element.dataset.field]);
+        const hasLabel = Boolean(
+          element.getAttribute('aria-label')
+          || element.getAttribute('aria-labelledby')
+          || (element.id && qs(`label[for="${element.id}"]`))
+        );
+        if ((hasFormHandler || hasFieldHandler) && hasLabel) fieldsOk += 1;
+        else failures.push({
+          label: controlLabel(element),
+          reason: !hasFormHandler && !hasFieldHandler ? 'Sin formulario o manejador de campo.' : 'Sin etiqueta accesible asociada.',
+        });
+      });
+
+      let formsOk = 0;
+      forms.forEach((form) => {
+        const name = form.dataset.form;
+        if (name && formHandlers[name]) formsOk += 1;
+        else failures.push({ label: controlLabel(form) || 'Formulario', reason: 'Formulario sin manejador registrado.' });
+      });
+
+      const mapTimerOk = mapTimerId !== null && MAP_INTERVAL_MS === 240000;
+      const ordersTimerOk = ordersTimerId !== null && ORDERS_INTERVAL_MS === 30000;
+      if (!mapTimerOk) failures.push({ label: 'Temporizador del mapa', reason: 'No está activo o el intervalo no es de 240.000 ms.' });
+      if (!ordersTimerOk) failures.push({ label: 'Temporizador de pedidos', reason: 'No está activo o el intervalo no es de 30.000 ms.' });
+      if (!listenersReady) failures.push({ label: 'Delegación de eventos', reason: 'Los listeners de clics, envíos o campos no están activos.' });
+
+      const controlsTotal = clickables.length + fields.length + forms.length;
+      const controlsOk = buttonsOk + fieldsOk + formsOk;
+      const allOk = controlsOk === controlsTotal && mapTimerOk && ordersTimerOk && listenersReady;
+
+      const timerCard = (title, icon, ok, intervalMs, countdownClass, freshnessClass) => `
+        <div class="rounded-xl border ${ok ? 'border-emerald-200 bg-emerald-50' : 'border-amber-200 bg-amber-50'} p-3">
+          <p class="flex items-center gap-1.5 text-xs font-bold ${ok ? 'text-emerald-800' : 'text-amber-800'}">
+            <i data-lucide="${icon}" class="h-4 w-4"></i> ${title}
+          </p>
+          <p class="mt-1 text-[11px] text-slate-600">Intervalo: <strong>${formatNumber(intervalMs)} ms</strong> · ${ok ? 'temporizador activo' : 'temporizador inactivo'}</p>
+          <p class="mt-0.5 text-[11px] text-slate-600">Próxima ejecución en <span class="${countdownClass} font-mono font-bold text-slate-800">—</span></p>
+          <p class="mt-0.5 text-[11px] text-slate-500">Última ejecución: <span class="${freshnessClass} font-medium">—</span></p>
+        </div>`;
+
+      $('diagnosticsBody').innerHTML = `
+        <div class="flex items-start gap-3">
+          <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${allOk ? 'bg-emerald-50 text-emerald-600' : 'bg-amber-50 text-amber-600'}">
+            <i data-lucide="${allOk ? 'check-circle-2' : 'alert-triangle'}" class="h-4 w-4"></i>
+          </span>
+          <div>
+            <p class="text-sm font-bold text-slate-900">${controlsOk} de ${controlsTotal} controles con eventos activos</p>
+            <p class="mt-0.5 text-xs text-slate-500">Botones y enlaces: ${buttonsOk}/${clickables.length} · Campos: ${fieldsOk}/${fields.length} · Formularios: ${formsOk}/${forms.length}</p>
+          </div>
+        </div>
+
+        <div class="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
+          ${timerCard('Mapa · cada 4 min', 'map-pin', mapTimerOk, MAP_INTERVAL_MS, 'js-map-countdown', 'js-map-freshness')}
+          ${timerCard('Pedidos · cada 30 s', 'package-check', ordersTimerOk, ORDERS_INTERVAL_MS, 'js-orders-countdown', 'js-orders-freshness')}
+        </div>
+
+        <div class="mt-3 rounded-xl bg-slate-50 px-3.5 py-2.5 text-[11px] text-slate-500">
+          <p><strong class="text-slate-700">Delegación de eventos:</strong> ${listenersReady ? 'activa (clics, envíos y campos)' : 'incompleta'}.</p>
+          <p class="mt-1">Se auditan los controles de la aplicación; los controles internos del mapa (Leaflet) se excluyen del conteo.</p>
+        </div>
+
+        ${failures.length
+          ? `<div class="mt-3 rounded-xl bg-red-50 p-3">
+              <p class="text-xs font-semibold text-red-700">Controles con problema (${failures.length}):</p>
+              <ul class="mt-1.5 space-y-1">
+                ${failures.map((failure) => `<li class="text-xs text-red-600"><strong>${escapeHtml(failure.label)}</strong>: ${escapeHtml(failure.reason)}</li>`).join('')}
+              </ul>
+            </div>`
+          : '<p class="mt-3 rounded-xl bg-emerald-50 px-3.5 py-2.5 text-xs font-semibold text-emerald-700">✓ Todos los controles responden correctamente.</p>'}`;
+
+      updateTimersUI();
+      refreshIcons();
+      if (open) openDialog('diagnosticsDialog');
+      return { controlsOk, controlsTotal, allOk, failures };
+    }
+
+    /* ============================================================
+       15. Registro de acciones, formularios y campos
+       ============================================================ */
+    const actions = {
+      'go-top': actionGoTop,
+      'nav': actionNav,
+      'toggle-notifications': actionToggleNotifications,
+      'close-notifications': actionCloseNotifications,
+      'read-notification': actionReadNotification,
+      'mark-all-read': actionMarkAllRead,
+      'toggle-profile': actionToggleProfile,
+      'open-profile': actionOpenProfile,
+      'open-preferences': actionOpenPreferences,
+      'open-logout': actionOpenLogout,
+      'close-logout': actionCloseLogout,
+      'confirm-logout': actionConfirmLogout,
+      'toggle-mobile-menu': actionToggleMobileMenu,
+      'set-period': actionSetPeriod,
+      'sync-map-now': actionSyncMapNow,
+      'sync-orders-now': actionSyncOrdersNow,
+      'center-map': actionCenterMap,
+      'set-tab': actionSetTab,
+      'open-new-order': actionOpenNewOrder,
+      'close-new-order': actionCloseNewOrder,
+      'open-filters': actionOpenFilters,
+      'close-filter-dialog': actionCloseFilters,
+      'clear-filters': actionClearFilters,
+      'reset-feed': actionResetFeed,
+      'open-route': actionOpenRoute,
+      'open-contact': actionOpenContact,
+      'copy-phone': actionCopyPhone,
+      'open-footer': actionOpenFooter,
+      'close-action-dialog': actionCloseActionDialog,
+      'run-diagnostics': actionRunDiagnostics,
+      'close-diagnostics': actionCloseDiagnostics,
+    };
+
+    const formHandlers = {
+      'new-order': handleNewOrderSubmit,
+      'filters': handleFilterSubmit,
+    };
+
+    const fieldHandlers = {
+      'map-search': (value) => handleMapSearch(value),
+      'rider-search': (value) => { state.feedSearch = value; renderFeed(); },
+      'date-from': (value) => handleDateChange('from', value),
+      'date-to': (value) => handleDateChange('to', value),
+    };
+
+    function handleActionClick(event) {
+      const trigger = event.target.closest('[data-action]');
+      if (!trigger) return;
+      const handler = actions[trigger.dataset.action];
+      if (!handler) return;
+      event.preventDefault();
+      handler(trigger, event);
+    }
+
+    function handleDocumentSubmit(event) {
+      const form = event.target.closest('form[data-form]');
+      if (!form) return;
+      event.preventDefault();
+      const handler = formHandlers[form.dataset.form];
+      if (handler) handler(form, event);
+    }
+
+    function bindFields() {
+      Object.entries(fieldHandlers).forEach(([name, handler]) => {
+        const element = qs(`[data-field="${name}"]`);
+        if (!element) return;
+        element.addEventListener(element.type === 'date' ? 'change' : 'input', () => handler(element.value));
+      });
+    }
+
+    function bindDialogs() {
+      qsa('dialog.app-dialog').forEach((dialog) => {
+        dialog.addEventListener('click', (event) => {
+          if (event.target === dialog) dialog.close();
+        });
+        dialog.addEventListener('close', () => syncBodyLock());
+      });
+    }
+
+    /* ============================================================
+       16. Inicialización
+       ============================================================ */
+    function initialize() {
+      refreshIcons();
+
+      /* Fechas y periodo inicial */
+      const todayValue = toInputDate(new Date());
+      ['dateFrom', 'dateTo'].forEach((id) => {
+        const input = $(id);
+        if (input) {
+          input.min = MIN_DATE;
+          input.max = todayValue;
+        }
+      });
+      const initialRange = getPresetRange('today');
+      state.dateFrom = initialRange.from;
+      state.dateTo = initialRange.to;
+      syncDateInputs();
+      updatePeriodButtons();
+
+      /* Formularios */
+      populateOrderRiderSelect();
+      syncFilterFormValues();
+
+      /* Mapa */
+      initMap();
+
+      /* Eventos */
+      document.addEventListener('click', handleActionClick);
+      document.addEventListener('submit', handleDocumentSubmit);
+      document.addEventListener('click', (event) => {
+        if (!event.target.closest('[data-menu]')) closeMenus();
+      });
+      document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') closeMenus();
+      });
+      let resizeTimer = null;
+      window.addEventListener('resize', () => {
+        if (window.matchMedia('(min-width: 1024px)').matches) closeMenus();
+        if (resizeTimer) clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(() => {
+          renderVolumeChart(currentMetrics());
+        }, 180);
+      });
+
+      bindFields();
+      bindDialogs();
+      listenersReady = true;
+
+      /* Render inicial */
+      renderMetrics();
+      renderLive();
+
+      /* Temporizadores independientes: 4 min (mapa) y 30 s (pedidos) */
+      startTimers();
+      setInterval(updateTimersUI, 1000);
+
+      /* API de verificación para pruebas manuales/automatizadas */
+      window.__logisticaDashboard = {
+        MAP_INTERVAL_MS,
+        ORDERS_INTERVAL_MS,
+        getState() {
+          return {
+            mapTimerActive: mapTimerId !== null,
+            ordersTimerActive: ordersTimerId !== null,
+            mapIntervalMs: MAP_INTERVAL_MS,
+            ordersIntervalMs: ORDERS_INTERVAL_MS,
+            lastMapSyncAt,
+            lastOrdersSyncAt,
+            period: state.period,
+            dateFrom: state.dateFrom,
+            dateTo: state.dateTo,
+            tab: state.tab,
+            filterZone: state.filterZone,
+            filterStatus: state.filterStatus,
+            kpi: currentMetrics(),
+            ordersCount: allOrders().length,
+            riders: riders.map((rider) => ({
+              id: rider.id,
+              name: rider.name,
+              coords: rider.coords.slice(),
+              waypointIndex: rider.waypointIndex,
+              status: riderStatus(rider),
+              orders: rider.orders.map((order) => ({ id: order.id, status: order.status, stage: order.stage })),
+            })),
+          };
+        },
+      };
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', initialize);
+    } else {
+      initialize();
+    }
+  </script>
+</body>
+</html>
