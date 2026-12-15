@@ -429,6 +429,9 @@ function computeMetrics(orders: OrderRow[], events: EventRow[], from: string, to
 
 function niceMax(value: number): number {
   if (!value || value <= 0) return 1;
+  /* Para conteos pequeños, un máximo múltiplo de 4 deja las cuatro divisiones
+     del eje en números enteros (p. ej. total 1 → eje 0, 1, 2, 3, 4). */
+  if (value < 100) return Math.max(4, Math.ceil((value * 1.05) / 4) * 4);
   const magnitude = Math.pow(10, Math.floor(Math.log10(value)));
   const multipliers = [1, 1.2, 1.5, 2, 2.4, 2.5, 3, 4, 5, 6, 8, 10, 12];
   const target = value * 1.05;

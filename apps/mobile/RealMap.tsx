@@ -22,6 +22,7 @@ const HTML = `<!DOCTYPE html>
 <style>
   html, body, #map { height: 100%; margin: 0; background: #0A1424; }
   .leaflet-container { background: #0A1424; font-family: -apple-system, sans-serif; }
+  .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(0.86) contrast(0.92) saturate(0.85); }
   .leaflet-control-attribution { background: rgba(10,20,36,0.7); color: #8496B5; font-size: 8px; }
   .leaflet-control-attribution a { color: #8496B5; }
 </style>
@@ -33,7 +34,8 @@ const HTML = `<!DOCTYPE html>
   var map, courierMarker, stopLayer, routeLine;
   function init() {
     map = L.map('map', { zoomControl: false, attributionControl: true }).setView([6.2442, -75.5812], 12);
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', { maxZoom: 19, subdomains: 'abcd', attribution: '&copy; OpenStreetMap &copy; CARTO' }).addTo(map);
+    // OSM estándar + filtro oscuro: evita los tiles CARTO que ahora exigen API key.
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap contributors' }).addTo(map);
     stopLayer = L.layerGroup().addTo(map);
   }
   function updateMap(data) {
