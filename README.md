@@ -14,6 +14,7 @@ Este monorepo incluye el esquema y la seguridad de Supabase, autenticación comp
 - `apps/mobile/`: aplicación Android con Expo y React Native.
 - `packages/shared/`: tipos, validaciones y reglas compartidas.
 - `supabase/migrations/`: esquema, políticas RLS y Auth Hook versionados.
+- `supabase/functions/`: Edge Functions (receptor del webhook de push).
 - `supabase/tests/`: pruebas pgTAP de estructura y seguridad.
 - `docs/`: decisiones, arquitectura y procedimientos locales.
 - `AGENTS.md`: reglas, roles y alcance del producto.
@@ -24,7 +25,7 @@ Web y Android usan el mismo Supabase Auth. La web conserva la sesión en cookies
 
 El Custom Access Token Hook local rechaza perfiles ausentes/inactivos y cuentas empresariales sin membresía/empresa activa. Añade claims de perfil, rol y empresa a `app_metadata.logistica`; RLS continúa siendo la autoridad del acceso a datos.
 
-El módulo de pedidos reutiliza RPC con autorización y auditoría en PostgreSQL. La web permite gestionar pedidos empresariales y la app Android diferencia domiciliarios y personas naturales. En PostgreSQL local se ejecutaron 93/93 aserciones pgTAP. Typecheck, build web y exportación Android finalizaron correctamente. No se hizo recorrido visual/e2e con un navegador o Android físico/emulado (no hay `adb` disponible). Consulta [`docs/inicio-aplicaciones.md`](docs/inicio-aplicaciones.md) y [`docs/base-de-datos-y-seguridad.md`](docs/base-de-datos-y-seguridad.md) para reglas y límites.
+El módulo de pedidos reutiliza RPC con autorización y auditoría en PostgreSQL. La web permite gestionar pedidos empresariales y la app Android diferencia domiciliarios y personas naturales. En PostgreSQL local se ejecutaron 93/93 aserciones pgTAP. Typecheck, build web y exportación Android finalizaron correctamente. El flujo real se validó con la APK en un emulador Android 16 (login del domiciliario, pedido asignado, recogido → en camino → entregado y su reflejo en el Dashboard web) y las notificaciones push se probaron contra un dispositivo real con recibo `ok` de Expo. Consulta [`docs/inicio-aplicaciones.md`](docs/inicio-aplicaciones.md), [`docs/base-de-datos-y-seguridad.md`](docs/base-de-datos-y-seguridad.md) y [`docs/push-notificaciones.md`](docs/push-notificaciones.md) para reglas, límites y operación.
 
 ## Dashboard de Despacho (`/panel`)
 
@@ -38,9 +39,14 @@ La ruta `/panel` integra el **Dashboard de Despacho y Rutas** con datos reales d
 
 El mapa usa la ubicación real de los pedidos; el GPS en vivo de los domiciliarios aún no está habilitado. La sincronización del Dashboard es de solo lectura: no modifica estados ni asignaciones. Las dependencias nuevas de la web son `leaflet` y `@types/leaflet`.
 
+## Notificaciones push
+
+Los domiciliarios reciben una notificación **“Nuevo pedido asignado”** cuando se crea una asignación (`business_order_assignments`). La app registra su Expo Push Token en `public.push_tokens`; un trigger de Supabase (`push_assignment_webhook`, con `pg_net`) llama por HTTPS a la Edge Function `push-notify`, que valida el secreto `PUSH_WEBHOOK_SECRET` y envía el push por Expo Push. El Route Handler `/api/push/notify` de la web implementa la misma lógica para cuando se prefiera apuntar el webhook al sitio desplegado en Amplify.
+
+La entrega real se verificó con el recibo de Expo en `ok` y el webhook respondiendo `sent: 1`. Requiere un teléfono Android real con Google Play Services (el emulador AOSP sin Play no obtiene token). El montaje, la configuración de secretos, las pruebas y los límites están en [`docs/push-notificaciones.md`](docs/push-notificaciones.md).
+
 ## Desarrollo
 
 Consulta [`docs/inicio-aplicaciones.md`](docs/inicio-aplicaciones.md) para dependencias, pantallas y comandos. El alta de empresas e invitación de domiciliarios necesita un backend seguro todavía pendiente.
 
 Las variables locales se guardan en `apps/web/.env.local` y `apps/mobile/.env`, excluidas por `.gitignore`. Nunca coloques la clave `service_role` o una clave secreta en las aplicaciones.
-
