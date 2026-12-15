@@ -1,4 +1,4 @@
-﻿# LOGÍSTICA A&C
+# LOGÍSTICA A&C
 
 **CONEXIÓN EXACTA, ENTREGA PERFECTA.**
 
@@ -6,7 +6,7 @@ LOGÍSTICA A&C es una plataforma de gestión logística con una web empresarial 
 
 ## Estado actual
 
-Este monorepo incluye el esquema y la seguridad de Supabase, autenticación compartida y el módulo inicial de pedidos empresarial y personal. Las claves públicas de desarrollo están en archivos locales ignorados por Git. No se ha conectado ningún proyecto remoto.
+Este monorepo incluye el esquema y la seguridad de Supabase, autenticación compartida, el módulo de pedidos empresarial y personal, la gestión de equipo y el Dashboard de Despacho. Las claves se guardan en archivos locales ignorados por Git; la app web usa el proyecto remoto configurado en `apps/web/.env.local`.
 
 ## Estructura
 
@@ -26,10 +26,21 @@ El Custom Access Token Hook local rechaza perfiles ausentes/inactivos y cuentas 
 
 El módulo de pedidos reutiliza RPC con autorización y auditoría en PostgreSQL. La web permite gestionar pedidos empresariales y la app Android diferencia domiciliarios y personas naturales. En PostgreSQL local se ejecutaron 93/93 aserciones pgTAP. Typecheck, build web y exportación Android finalizaron correctamente. No se hizo recorrido visual/e2e con un navegador o Android físico/emulado (no hay `adb` disponible). Consulta [`docs/inicio-aplicaciones.md`](docs/inicio-aplicaciones.md) y [`docs/base-de-datos-y-seguridad.md`](docs/base-de-datos-y-seguridad.md) para reglas y límites.
 
+## Dashboard de Despacho (`/panel`)
+
+La ruta `/panel` integra el **Dashboard de Despacho y Rutas** con datos reales de Supabase mediante `GET /api/dashboard` (pedidos, asignaciones, domiciliarios, empresa y eventos de la empresa activa):
+
+- Filtros de periodo: Hoy, Esta Semana, Mes, Año y rango personalizado, con KPIs reales (total, eficiencia sobre pedidos finalizados y tiempo promedio de entrega) y curva por franja horaria.
+- Mapa Leaflet con los pedidos geolocalizados, rutas estimadas entre las paradas de cada domiciliario y búsqueda por cliente, pedido, barrio o domiciliario.
+- Panel lateral con **Domiciliarios Activos** y **Envíos en Curso**, búsqueda, filtros por ciudad/estado y modales de ruta/contacto.
+- Actualización automática de pedidos cada 30 segundos y del mapa cada 4 minutos, con etiquetas de última sincronización, cuenta regresiva y botones de sincronización manual independientes.
+- Notificaciones derivadas de la operación real (sin asignar, novedades, pendientes antiguos, último movimiento) y cierre de sesión real.
+
+El mapa usa la ubicación real de los pedidos; el GPS en vivo de los domiciliarios aún no está habilitado. La sincronización del Dashboard es de solo lectura: no modifica estados ni asignaciones. Las dependencias nuevas de la web son `leaflet` y `@types/leaflet`.
+
 ## Desarrollo
 
 Consulta [`docs/inicio-aplicaciones.md`](docs/inicio-aplicaciones.md) para dependencias, pantallas y comandos. El alta de empresas e invitación de domiciliarios necesita un backend seguro todavía pendiente.
 
 Las variables locales se guardan en `apps/web/.env.local` y `apps/mobile/.env`, excluidas por `.gitignore`. Nunca coloques la clave `service_role` o una clave secreta en las aplicaciones.
-
 
