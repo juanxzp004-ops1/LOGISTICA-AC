@@ -135,6 +135,9 @@ Pedido temporal **“PUSH CAMBIOS E2E”** (creado, editado, reasignado al mismo
 - La prueba de entrega real anterior (pedido “PUSH E2E” y prueba directa) sí llegó al teléfono y sus recibos fueron `ok`; el token se volvió obsoleto después.
 - Pruebas de autorización: sin secreto → `401`; tabla incorrecta → `{"ok":true,"skipped":"other_table"}`; membresía real + pedido inexistente → `order_not_found` (también desde `/api/push/notify` en Amplify).
 - No se probó la limpieza de un recibo con error en vivo sin un token realmente caducado; el caso se presentó de forma natural con el token real (FCM lo había dado de baja) y se comportó como se esperaba.
+- **Cron de recibos**: el job `push-receipts-check` se ejecutó a las 03:40 UTC con estado `succeeded`; `net._http_response` registró `200` con `{"ok":true,"pending":0,"eligible":0,"checked":0,"tokensRemoved":0}` (los tickets ya se habían revisado manualmente).
+- **Route Handler en Amplify tras el despliegue** (`5a3658e`, deployment `zpeia2swhb`): sin secreto → `401`; con secreto y tabla incorrecta → `{"ok":true,"skipped":"other_table"}`; con secreto y evento `order_cancelled` para un pedido inexistente → `{"ok":true,"skipped":"order_not_found"}` (confirma que el proxy y la rama de eventos funcionan en producción).
+- **Estado final de la corrida**: 12 pedidos (11 pendientes, 1 entregado), `push_tokens` = 0 (token obsoleto limpiado; se registrará uno nuevo al iniciar sesión con la APK universal), `push_tickets` = 0 (tickets de prueba eliminados), triggers de asignación/eventos y cron activos.
 
 ## Avisos al cliente final
 
