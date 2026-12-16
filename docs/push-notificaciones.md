@@ -1,26 +1,49 @@
 # Notificaciones push (Expo Push + webhook de Supabase)
 
-Estado: **flujo verificado y confirmado en teléfono real** el 2026-12-15 (asignación creada desde la web → webhook de Supabase → Edge Function → Expo Push → recibo `ok` de Expo → notificación visible en el dispositivo). El propietario confirmó que llegaron la prueba directa y la notificación “Nuevo pedido asignado · PUSH E2E”. El APK para teléfonos reales es [`apps/mobile/dist/LogisticaAC-0.1.0-preview-universal.apk`](../apps/mobile/dist/LogisticaAC-0.1.0-preview-universal.apk) (arm64-v8a + x86_64; ignorado por Git, firmado con debug; ver [`apk-android.md`](apk-android.md)). La web pública está desplegada en Amplify: https://logistica-ac.amplify.app (ver [`despliegue-amplify.md`](despliegue-amplify.md)).
+Estado: **avisos de asignación y cambios de estado implementados y probados** (2026-12-15/16); limpieza automática de tokens obsoletos implementada y verificada. El aviso al **cliente final** no está implementado porque el modelo actual no tiene cuenta/token de cliente (ver “Avisos al cliente final”).
+
+Historial verificado:
+- La prueba original de asignación llegó al teléfono real del propietario (confirmado; ver [`apk-android.md`](apk-android.md) y [`despliegue-amplify.md`](despliegue-amplify.md)).
+- En la prueba de cambios de estado los tickets de Expo se aceptaron, pero al revisar los recibos Expo informó `DeviceNotRegistered` (“The recipient device is not registered with FCM”) para el token entonces registrado: el token había quedado obsoleto. La limpieza automática lo eliminó (comportamiento correcto). Para volver a recibir push hay que instalar la APK universal e iniciar sesión; la app registra un token nuevo.
 
 ## Arquitectura
 
 ```
-Web /panel/pedidos ──asigna──▶ public.business_order_assignments (INSERT)
-                                      │
-                                      ▼ trigger push_assignment_webhook (pg_net)
-                            app_private.push_webhook_config (url + secreto)
-                                      │ POST x-push-secret
-                                      ▼
-                     Edge Function push-notify  (o /api/push/notify en Amplify)
-                                      │ Expo Push API
-                                      ▼
-                            Dispositivo Android del domiciliario
+Web /panel/pedidos
+  ├─ asigna un pedido ──INSERT business_order_assignments
+  │                         └─ trigger push_assignment_webhook (pg_net) ─┐
+  ├─ edita / cancela / reasigna ──INSERT business_order_events           │
+  │                         └─ trigger push_order_event_webhook (pg_net) ─┤
+  │                                                                       ▼
+  │                                          app_private.push_webhook_config
+  │                                          (url, receipts_url, secreto)
+  │                                                                       │ POST x-push-secret
+  │                                                                       ▼
+  │                                     Edge Function push-notify ──► Expo Push API
+  │                                           │ tickets ok                  │
+  │                                           ▼                             ▼
+  │                                   public.push_tickets         Dispositivo del domiciliario
+  │                                           ▲
+  │             pg_cron cada 10 min (pg_net) ─┘
+  │             └─► Edge Function push-receipts
+  │                    ├─ recibo ok → marca el ticket
+  │                    └─ DeviceNotRegistered / InvalidCredentials
+  │                         → borra el token de public.push_tokens
+  └─ /api/push/notify en Amplify: valida secreto y reenvía a push-notify
 ```
 
-- **Token del dispositivo**: la app móvil pide permiso, obtiene el Expo Push Token con el `projectId` de EAS y lo registra con la RPC `register_push_token`; al cerrar sesión lo elimina con `unregister_push_token`. Tabla: `public.push_tokens` (migración `202612140001_push_tokens.sql`). En Expo Go el registro puede no estar disponible; para push completo usa la APK instalada en un teléfono real con Google Play Services.
-- **Disparador**: la migración `202612150001_push_assignment_webhook.sql` instala `pg_net`, la tabla privada `app_private.push_webhook_config`, el trigger `push_assignment_webhook` (solo `INSERT` en asignaciones) y la función `app_private.notify_assignment_push()`. El trigger es **best-effort**: si el webhook falla o no está configurado, la asignación nunca se bloquea.
-- **Receptor de producción (decisión actual)**: Edge Function `supabase/functions/push-notify/index.ts`, desplegada con `verify_jwt = false` (se protege con `x-push-secret`). Valida membresía/perfil activos, pedido vigente y tokens; envía a Expo Push en lotes de 100 y devuelve tickets. Se mantiene desacoplada del hosting web para que un redeploy o caída de Amplify no afecte a los push.
-- **Receptor alterno listo**: Route Handler `apps/web/src/app/api/push/notify/route.ts` (misma lógica), desplegado en Amplify con el mismo secreto. En producción responde 401 sin secreto y 200 con secreto; también se validó el acceso a datos con `service_role`. Para adoptarlo como receptor único, ver “Webhook apuntando a Amplify”.
+- **Token del dispositivo**: la app móvil pide permiso, obtiene el Expo Push Token con el `projectId` de EAS y lo registra con la RPC `register_push_token`; al cerrar sesión lo elimina con `unregister_push_token`. Tabla `public.push_tokens` (migración `202612140001_push_tokens.sql`). Requiere APK instalada en un teléfono real con Google Play Services; en el emulador AOSP sin Play no hay token.
+- **Disparadores de pedidos**:
+  - `push_assignment_webhook` (migración `202612150001`) → `INSERT` en `business_order_assignments` → **“Nuevo pedido asignado”**.
+  - `push_order_event_webhook` (migración `202612150002`) → `INSERT` en `business_order_events`:
+    - `event_type = 'cancelled'` → **“Pedido cancelado”** al domiciliario con asignación activa.
+    - `event_type = 'edited'` → **“Pedido actualizado”** al domiciliario con asignación activa (incluye los datos nuevos).
+    - `event_type = 'unassigned'` con `details.reason = 'reassigned'` → **“Pedido reasignado”** al domiciliario anterior.
+  - Los demás eventos (`created`, `assigned`, `status_changed`, `reassigned`, `unassigned` por baja de domiciliario) no generan push: el nuevo domiciliario ya recibe “Nuevo pedido asignado” y los cambios de estado los provoca el propio domiciliario.
+  - Todos los triggers son **best-effort**: un fallo del webhook nunca revierte la asignación, edición, reasignación o cancelación.
+- **Receptor de producción**: Edge Function `supabase/functions/push-notify/index.ts`, desplegada con `verify_jwt = false` y protegida con `x-push-secret`. Valida el evento, perfil activo, pedido/empresa y tokens; envía a Expo en lotes de 100; devuelve el detalle de tickets y borra de inmediato los tokens rechazados en el ticket (`DeviceNotRegistered` / `InvalidCredentials`). Guarda los tickets `ok` en `public.push_tickets`.
+- **Limpieza diferida**: Edge Function `supabase/functions/push-receipts/index.ts` revisa los tickets pendientes con `getReceipts` de Expo, marca su estado y borra de `push_tokens` los que Expo reporta como `DeviceNotRegistered` o `InvalidCredentials`. `pg_cron` la invoca cada 10 minutos mediante `pg_net` (migración `202612150003`). Los tickets de más de 30 días se purgan; los recibos ausentes tras 24 h se marcan `missing`.
+- **Receptor alterno**: `apps/web/src/app/api/push/notify/route.ts` valida el secreto y **reenvía a la Edge Function** (no duplica lógica), por lo que soporta todos los eventos y la limpieza. Requiere la Edge Function desplegada. Hoy el webhook apunta directamente a la Edge Function.
 
 ## Configuración
 
@@ -28,39 +51,49 @@ Web /panel/pedidos ──asigna──▶ public.business_order_assignments (INSE
 
 `PUSH_WEBHOOK_SECRET` debe ser **el mismo** en:
 
-1. `apps/web/.env.local` (local) y en Amplify, en los entornos `production` y `preview` (guardado como **secreto** de Amplify).
+1. `apps/web/.env.local` (local) y en Amplify, entornos `production` y `preview` (guardado como **secreto** de Amplify).
 2. Secretos de Supabase Edge Functions: `npx supabase secrets set PUSH_WEBHOOK_SECRET=<secreto> --project-ref <ref>`.
-3. La fila de configuración del webhook (siguiente paso).
+3. La fila de configuración del webhook (`secret`).
 
-En Amplify, `PUSH_WEBHOOK_SECRET` y `SUPABASE_SERVICE_ROLE_KEY` se guardan como secretos (`aws amplifygen3 var set ... --secret`); `var list` los muestra como `******`. Los cambios de variables toman efecto en el siguiente despliegue. Genera un valor aleatorio, por ejemplo `openssl rand -hex 32` o `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`. No lo guardes en Git; `.env.example` solo contiene un marcador.
+También debe configurarse `receipts_url` en esa fila para que `pg_cron` llame a `push-receipts` con el mismo secreto.
 
-### 2. Webhook en base de datos
+En Amplify, `PUSH_WEBHOOK_SECRET` y `SUPABASE_SERVICE_ROLE_KEY` se guardan como secretos (`var list` los muestra como `******`); los cambios de variables aplican en el siguiente despliegue. Genera un valor aleatorio (p. ej. `openssl rand -hex 32`); no lo guardes en Git. `.env.example` solo contiene un marcador.
 
-Aplica la migración y después escribe la URL y el secreto con SQL de administración (no se versionan):
+### 2. Configuración del webhook en base de datos
+
+Aplica las migraciones y escribe URL, secreto y URL de recibos con SQL de administración (no se versionan):
 
 ```sql
 update app_private.push_webhook_config
    set url = 'https://<project-ref>.supabase.co/functions/v1/push-notify',
+       receipts_url = 'https://<project-ref>.supabase.co/functions/v1/push-receipts',
        secret = '<PUSH_WEBHOOK_SECRET>',
        enabled = true,
        updated_at = now()
  where id = 1;
 ```
 
-La tabla está en el esquema `app_private`, sin permisos para `anon`/`authenticated`; solo la función `security definer` la lee. Para desactivar temporalmente el webhook: `update app_private.push_webhook_config set enabled = false where id = 1;`.
+La tabla está en `app_private`, sin permisos para `anon`/`authenticated`. Para desactivar temporalmente los webhooks: `update app_private.push_webhook_config set enabled = false where id = 1;` (los tickets pendientes los seguirá revisando el cron mientras `receipts_url` y `secret` estén definidos).
 
-### 3. Edge Function
+### 3. Edge Functions
 
 ```bash
-npx supabase functions deploy push-notify --project-ref <ref> --use-api --no-verify-jwt
+npx supabase functions deploy push-notify push-receipts --project-ref <ref> --use-api --no-verify-jwt
 npx supabase secrets set PUSH_WEBHOOK_SECRET=<secreto> --project-ref <ref>
 ```
 
-`[functions.push-notify] verify_jwt = false` está versionado en `supabase/config.toml`. La función usa `SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY` (secretos por defecto de Edge Functions). Ver logs en el Dashboard de Supabase → Edge Functions → `push-notify`.
+`[functions.push-notify]` y `[functions.push-receipts]` tienen `verify_jwt = false` versionado en `supabase/config.toml`. Ambas usan `SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY` (secretos por defecto de Edge Functions). Logs en el Dashboard de Supabase → Edge Functions.
 
-### 4. Webhook apuntando a Amplify (alternativa)
+### 4. Cron de recibos
 
-La app `logistica-ac` está desplegada en Amplify (producción https://logistica-ac.amplify.app) y el Route Handler ya está configurado con el mismo `PUSH_WEBHOOK_SECRET`. Para que el webhook pase de la Edge Function a Amplify:
+La migración `202612150003_push_ticket_cleanup.sql` instala `pg_cron` y agenda `push-receipts-check` (`*/10 * * * *`) llamando a `app_private.enqueue_push_receipts_check()`, que lee `receipts_url`/`secret` y encola la petición con `pg_net`. Verificación:
+
+```sql
+select jobname, schedule, command, active from cron.job where jobname = 'push-receipts-check';
+select status, start_time, return_message from cron.job_run_details order by start_time desc limit 5;
+```
+
+### 5. Webhook apuntando a Amplify (alternativa)
 
 ```sql
 update app_private.push_webhook_config
@@ -68,56 +101,56 @@ update app_private.push_webhook_config
  where id = 1;
 ```
 
-Tras el cambio, crea un pedido de prueba y asígnalo para verificar el push. Si Amplify pasa a ser el receptor único, la Edge Function puede eliminarse (`npx supabase functions delete push-notify --project-ref <ref>`); hoy se conserva como receptor principal. El payload que envía el trigger tiene la forma estándar de Supabase Database Webhooks: `{type:"INSERT", table:"business_order_assignments", schema:"public", record:{...}, old_record:null}`.
+El Route Handler de Amplify valida `x-push-secret` y reenvía a la Edge Function; **la Edge Function debe seguir desplegada**. El payload de asignaciones conserva la forma estándar de Database Webhooks; los eventos usan `table: "business_order_events"` con `event_kind`, `order` y `recipient_user_id`.
 
 ## Verificación y pruebas
 
-1. La app debe estar instalada en un **teléfono Android real** con Google Play Services, sesión iniciada como domiciliario y permiso de notificaciones concedido. Comprueba que aparece una fila en `public.push_tokens` para el usuario.
-2. Crea un pedido desde `/panel/pedidos` y asígnalo al domiciliario (o reasígnalo). El `INSERT` en `business_order_assignments` dispara el webhook.
-3. En Supabase comprueba la respuesta de `pg_net`:
+Requisitos: APK instalada en teléfono real con Google Play Services, sesión de domiciliario iniciada y permiso de notificaciones. Debe existir una fila en `public.push_tokens`.
+
+1. **Nuevo pedido**: crea un pedido en `/panel/pedidos` y asígnalo. El webhook responde `200` con `kind: "assignment"`, `sent ≥ 1`, `ticketErrors: 0` y ticket `ok`.
+2. **Edición**: edita el pedido abierto (dirección, indicaciones, etc.) y guarda. Llega **“Pedido actualizado”**; `net._http_response` muestra `kind: "order_updated"`.
+3. **Reasignación**: reasigna el pedido pendiente a otro domiciliario. El domiciliario anterior recibe **“Pedido reasignado”** (`kind: "order_reassigned"`) y el nuevo recibe **“Nuevo pedido asignado”** (`kind: "assignment"`).
+4. **Cancelación**: cancela el pedido desde administración. El domiciliario asignado recibe **“Pedido cancelado”** (`kind: "order_cancelled"`).
+5. **Tickets y recibos**:
 
    ```sql
-   select id, status_code, content, created
-     from net._http_response
-    order by id desc
-    limit 5;
+   select id, status_code, content, created from net._http_response order by id desc limit 10;
+   select kind, ticket_status, checked_at, receipt_status, receipt_error from public.push_tickets order by created_at desc;
+   select expo_push_token, updated_at from public.push_tokens;
    ```
 
-   Debe aparecer `status_code = 200` y un contenido como `{"ok":true,"sent":1,"ticketErrors":0,"tickets":[{"status":"ok",...}]}`.
-4. Comprueba el recibo de Expo con el `id` del ticket (los recibos pueden tardar unos segundos):
+   - Un token falso produce ticket `error` con `DeviceNotRegistered` y se borra en el acto (`tokensRemoved: 1`).
+   - En la revisión de recibos, si Expo responde `DeviceNotRegistered`/`InvalidCredentials`, `push-receipts` borra el token y actualiza el ticket.
+   - Un token vivo debe permanecer en `push_tokens` y su ticket quedar con `receipt_status = 'ok'`.
 
-   ```bash
-   curl -s -X POST https://exp.host/--/api/v2/push/getReceipts \
-     -H 'Content-Type: application/json' \
-     -d '{"ids":["<ticket-id>"]}'
-   ```
+### Resultados de la corrida del 2026-12-15/16
 
-   Debe devolver `"status":"ok"`; si devuelve `DeviceNotRegistered`, el token quedó obsoleto (reinstala/abre la app y vuelve a iniciar sesión para registrar uno nuevo).
-5. La notificación esperada es **“Nuevo pedido asignado”** con el cliente, dirección, barrio y ciudad del pedido.
+Pedido temporal **“PUSH CAMBIOS E2E”** (creado, editado, reasignado al mismo domiciliario y cancelado; eliminado al terminar):
 
-En la corrida de verificación del 2026-12-15 (pedido temporal “PUSH E2E”, luego eliminado) el webhook respondió `200` con `sent: 1`, `ticketErrors: 0` y ticket `ok`; los recibos de Expo de la prueba directa y de la asignación devolvieron `status: "ok"`, y ambas notificaciones se vieron en el teléfono real.
+- Asignación con token real + token falso: `kind: "assignment"`, `sent: 2`, `ticketErrors: 1`, `tokensRemoved: 1`; el token falso (`DeviceNotRegistered`) se borró y el real permaneció.
+- Edición: `kind: "order_updated"`, `sent: 1`, `ticketErrors: 0`.
+- Reasignación: `kind: "order_reassigned"` + `kind: "assignment"`, ambos `sent: 1`, `ticketErrors: 0`.
+- Cancelación: `kind: "order_cancelled"`, `sent: 1`, `ticketErrors: 0`; asignación cerrada.
+- Revisión de recibos (`push-receipts` invocada con el secreto): 5 tickets revisados; Expo devolvió **`DeviceNotRegistered` (“The recipient device is not registered with FCM”)** para el token real → `tokensRemoved: 5`; el token obsoleto quedó fuera de `push_tokens` (0 tokens al final de la prueba). Esto valida la limpieza por recibo; para volver a recibir push hay que registrar un token nuevo iniciando sesión con la APK universal.
+- La prueba de entrega real anterior (pedido “PUSH E2E” y prueba directa) sí llegó al teléfono y sus recibos fueron `ok`; el token se volvió obsoleto después.
+- Pruebas de autorización: sin secreto → `401`; tabla incorrecta → `{"ok":true,"skipped":"other_table"}`; membresía real + pedido inexistente → `order_not_found` (también desde `/api/push/notify` en Amplify).
+- No se probó la limpieza de un recibo con error en vivo sin un token realmente caducado; el caso se presentó de forma natural con el token real (FCM lo había dado de baja) y se comportó como se esperaba.
 
-Pruebas de autorización útiles (sin enviar push):
+## Avisos al cliente final
 
-```bash
-# Sin secreto → 401
-curl -s -o /dev/null -w '%{http_code}\n' -X POST \
-  https://<project-ref>.supabase.co/functions/v1/push-notify \
-  -H 'Content-Type: application/json' -d '{"type":"INSERT","table":"other"}'
+Hoy **no se notifica al cliente final** por push:
 
-# Con secreto y tabla distinta → {"ok":true,"skipped":"other_table"}
-curl -s -X POST https://<project-ref>.supabase.co/functions/v1/push-notify \
-  -H 'Content-Type: application/json' -H 'x-push-secret: <secreto>' \
-  -d '{"type":"INSERT","table":"other"}'
-```
+- Los pedidos empresariales (`business_orders`) guardan solo `customer_name` y `customer_phone`; no existe usuario/cuenta del cliente ni token push asociado.
+- Los pedidos personales (`personal_orders`) pertenecen a una persona natural (`customer_user_id`) que los crea, edita y cancela ella misma; no tienen flujo de domiciliario ni cambios de estado por terceros, así que no hay un evento útil que notificarle.
+- Los propietarios/administradores usan la web; la app móvil no permite su acceso y no registran tokens push. Ellos ven el estado y el historial en el Dashboard y en `/panel/pedidos`.
 
-En local, el Route Handler equivalente responde igual en `http://127.0.0.1:3000/api/push/notify`.
+Para avisar al cliente final habría que elegir un canal: SMS/WhatsApp (proveedor tipo Twilio/Meta), email (Resend/SES/SMTP) o crear cuentas de cliente con la app y registrar tokens. Es una decisión de producto/proveedor pendiente; no se implementó para no simular un canal inexistente.
 
 ## Límites y operación
 
-- Solo se notifica el **INSERT de una asignación** (pedido nuevo o reasignación). Los cambios de estado hechos desde la APK no generan push al cliente; no existe notificación al cliente.
-- El trigger no reintenta ni registra fallos de negocio; la respuesta HTTP queda en `net._http_response` para diagnóstico. Si el teléfono está apagado o sin red, FCM/Expo pueden descartar el mensaje; no hay reintentos propios.
-- Los tokens obsoletos no se borran automáticamente. Si Expo devuelve `DeviceNotRegistered`, hay que limpiar `push_tokens` o volver a iniciar sesión en el dispositivo.
-- No hay APNs/iOS configurado; la app es Android. Si se activa “Push security” (Enhanced Security) en el proyecto de Expo, hay que definir `EXPO_ACCESS_TOKEN` y enviarlo en la cabecera `Authorization` de las llamadas a `exp.host` (hoy no se envía).
-- El secreto del webhook viaja como cabecera `x-push-secret`; la Edge Function está publicada sin verificación JWT pero rechaza peticiones sin secreto (401). Rota el secreto en los tres lugares si se filtra.
-- `pg_net` encola la petición de forma asíncrona; la asignación puede confirmarse antes de que termine el envío del push.
+- Push solo para **domiciliarios** (asignación, cancelación, actualización, reasignación). No hay push al cliente final ni a administradores.
+- El trigger no reintenta; la respuesta HTTP queda en `net._http_response`. Si el teléfono está apagado/sin red, FCM/Expo pueden descartar el mensaje.
+- La limpieza de tokens es automática en dos momentos: error de ticket (inmediato) y error de recibo (cron cada 10 min). No se purgan tokens por antigüedad sin error de Expo.
+- No hay APNs/iOS configurado; la app es Android. Si se activa “Push security” en Expo, hay que definir `EXPO_ACCESS_TOKEN` y enviarlo en `Authorization` a `exp.host` (hoy no se envía).
+- El secreto viaja como `x-push-secret`; las Edge Functions se publican sin JWT pero rechazan peticiones sin secreto (401). Rótalo en `.env.local`, Amplify, secretos de Supabase y configuración del webhook si se filtra.
+- `pg_net` encola las peticiones de forma asíncrona; las operaciones del pedido pueden confirmarse antes de que termine el envío.

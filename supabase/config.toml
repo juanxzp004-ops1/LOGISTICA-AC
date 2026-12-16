@@ -419,3 +419,8 @@ enabled = true
 # No usa JWT de Supabase: se protege con el header x-push-secret (PUSH_WEBHOOK_SECRET).
 [functions.push-notify]
 verify_jwt = false
+
+# Edge Function que revisa recibos de Expo y limpia tokens obsoletos.
+# La invoca pg_cron con el header x-push-secret; no usa JWT de Supabase.
+[functions.push-receipts]
+verify_jwt = false

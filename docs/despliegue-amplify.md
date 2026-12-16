@@ -105,7 +105,7 @@ El webhook de `business_order_assignments` **se queda en la Edge Function `push-
 
 - Ya está probado de extremo a extremo con un teléfono real (asignación → webhook → Edge Function → Expo Push → notificación visible).
 - Mantiene el push independiente del hosting web: un redeploy o una caída de Amplify no bloquea las notificaciones.
-- El Route Handler `/api/push/notify` de la web (Amplify) está configurado con el mismo `PUSH_WEBHOOK_SECRET` y verificado en producción como alternativa. Para cambiar el receptor basta actualizar la URL en `app_private.push_webhook_config` (ver [`push-notificaciones.md`](push-notificaciones.md)); si se adopta Amplify como receptor único, la Edge Function puede eliminarse.
+- El Route Handler `/api/push/notify` de la web (Amplify) está configurado con el mismo `PUSH_WEBHOOK_SECRET`, valida el secreto y reenvía a la Edge Function; está verificado en producción como alternativa. Para cambiar el receptor basta actualizar la URL en `app_private.push_webhook_config` (ver [`push-notificaciones.md`](push-notificaciones.md)). La Edge Function debe seguir desplegada porque el Route Handler delega en ella.
 
 ## Notas
 
