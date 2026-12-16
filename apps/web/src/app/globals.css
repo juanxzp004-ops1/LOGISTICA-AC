@@ -142,6 +142,16 @@ button, input { font: inherit; }
 .coming-soon-card p { margin: 0 0 6px; color: var(--muted); }
 .coming-soon-card .coming-soon-link { display: inline-block; margin-top: 18px; padding: 10px 16px; border-radius: 9px; background: var(--orange); color: #fff; font-size: 13px; font-weight: 700; text-decoration: none; }
 
+/* ---- Selector de ciudad con búsqueda (combobox) ---- */
+.city-select { position: relative; }
+.city-select input { width: 100%; min-height: 42px; padding: 9px 10px; border: 1px solid #d5dde5; border-radius: 7px; background: #fff; color: var(--ink); font-size: 12px; }
+.city-select input:focus { outline: none; border-color: var(--orange); }
+.city-select-menu { position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 40; max-height: 240px; overflow-y: auto; padding: 6px; border: 1px solid var(--line); border-radius: 10px; background: #fff; box-shadow: 0 16px 40px rgba(11,25,44,.16); }
+.city-select-option { display: block; width: 100%; padding: 8px 10px; border: 0; border-radius: 7px; background: transparent; color: #314256; font-size: 12px; text-align: left; cursor: pointer; }
+.city-select-option:hover, .city-select-option.is-active { background: #fff4ec; color: #9b4310; }
+.city-select-option.is-selected { background: #e9faff; color: #176b7c; font-weight: 700; }
+.city-select-empty { padding: 8px 10px; color: var(--muted); font-size: 12px; }
+
 @media (max-width: 900px) {
   .orders-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .orders-filter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }

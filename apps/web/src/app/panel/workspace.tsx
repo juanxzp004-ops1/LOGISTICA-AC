@@ -119,6 +119,7 @@ type NotificationItem = {
   body: string;
   hint?: string;
   timestamp?: number;
+  orderId?: string;
 };
 
 type Metrics = {
@@ -751,7 +752,6 @@ export default function DashboardWorkspace({ companyId, companyName, actorName, 
   const [lastOrdersSyncAt, setLastOrdersSyncAt] = useState<number | null>(null);
   const [lastMapSyncAt, setLastMapSyncAt] = useState<number | null>(null);
   const [nowMs, setNowMs] = useState(0);
-  const [syncing, setSyncing] = useState<"orders" | "map" | null>(null);
   const [centerToken, setCenterToken] = useState(0);
 
   const [leaflet, setLeaflet] = useState<typeof import("leaflet") | null>(null);
@@ -845,16 +845,6 @@ export default function DashboardWorkspace({ companyId, companyName, actorName, 
     }
   }, [loadData]);
 
-  const restartOrdersTimer = useCallback(() => {
-    if (ordersTimerRef.current) clearInterval(ordersTimerRef.current);
-    ordersTimerRef.current = setInterval(() => { void autoRefresh("orders"); }, ORDERS_INTERVAL_MS);
-  }, [autoRefresh]);
-
-  const restartMapTimer = useCallback(() => {
-    if (mapTimerRef.current) clearInterval(mapTimerRef.current);
-    mapTimerRef.current = setInterval(() => { void autoRefresh("map"); }, MAP_INTERVAL_MS);
-  }, [autoRefresh]);
-
   /* ---------- Efectos: carga inicial, ticker, temporizadores ---------- */
   useEffect(() => {
     let cancelled = false;
@@ -883,17 +873,6 @@ export default function DashboardWorkspace({ companyId, companyName, actorName, 
     const ticker = setInterval(() => setNowMs(Date.now()), 1000);
     return () => clearInterval(ticker);
   }, []);
-
-  useEffect(() => {
-    ordersTimerRef.current = setInterval(() => { void autoRefresh("orders"); }, ORDERS_INTERVAL_MS);
-    mapTimerRef.current = setInterval(() => { void autoRefresh("map"); }, MAP_INTERVAL_MS);
-    return () => {
-      if (ordersTimerRef.current) clearInterval(ordersTimerRef.current);
-      if (mapTimerRef.current) clearInterval(mapTimerRef.current);
-      ordersTimerRef.current = null;
-      mapTimerRef.current = null;
-    };
-  }, [autoRefresh]);
 
   /* ---------- Efectos: menús y diálogo ---------- */
   useEffect(() => {
@@ -961,6 +940,25 @@ export default function DashboardWorkspace({ companyId, companyName, actorName, 
     [couriers],
   );
 
+  // La auto-actualización solo se ejecuta cuando hay actividad operativa:
+  // domiciliarios activos o pedidos en curso. En reposo no se consulta Supabase.
+  const hasActivity = activeCouriers.length > 0 || activeOrders.length > 0;
+  useEffect(() => {
+    if (!hasActivity) {
+      if (ordersTimerRef.current) { clearInterval(ordersTimerRef.current); ordersTimerRef.current = null; }
+      if (mapTimerRef.current) { clearInterval(mapTimerRef.current); mapTimerRef.current = null; }
+      return;
+    }
+    if (!ordersTimerRef.current) ordersTimerRef.current = setInterval(() => { void autoRefresh("orders"); }, ORDERS_INTERVAL_MS);
+    if (!mapTimerRef.current) mapTimerRef.current = setInterval(() => { void autoRefresh("map"); }, MAP_INTERVAL_MS);
+    return () => {
+      if (ordersTimerRef.current) clearInterval(ordersTimerRef.current);
+      if (mapTimerRef.current) clearInterval(mapTimerRef.current);
+      ordersTimerRef.current = null;
+      mapTimerRef.current = null;
+    };
+  }, [hasActivity, autoRefresh]);
+
   const cityOptions = useMemo(
     () => Array.from(new Set(activeOrders.map((order) => normalizeCity(order.city)))).sort((a, b) => a.localeCompare(b, "es")),
     [activeOrders],
@@ -1018,6 +1016,7 @@ export default function DashboardWorkspace({ companyId, companyName, actorName, 
         title: "Pedidos sin domiciliario",
         body: `${unassigned.length} ${unassigned.length === 1 ? "pedido activo requiere" : "pedidos activos requieren"} asignación.`,
         hint: "Requiere gestión",
+        orderId: unassigned[0]?.id,
       });
     }
     for (const order of activeOrders) {
@@ -1031,6 +1030,7 @@ export default function DashboardWorkspace({ companyId, companyName, actorName, 
         title: "Novedad de entrega",
         body: `${orderCode(order.id)} · ${order.customer_name}${courier ? ` · ${courier.name}` : ""}`,
         hint: "Requiere seguimiento",
+        orderId: order.id,
       });
     }
     const stalePending = activeOrders.filter((order) => (
@@ -1044,6 +1044,7 @@ export default function DashboardWorkspace({ companyId, companyName, actorName, 
         title: "Pendientes con más de 2 horas",
         body: `${stalePending.length} ${stalePending.length === 1 ? "pedido pendiente supera" : "pedidos pendientes superan"} las 2 horas desde su creación.`,
         hint: "Revisa la asignación",
+        orderId: stalePending[0]?.id,
       });
     }
     const latestEvent = events[0];
@@ -1057,6 +1058,7 @@ export default function DashboardWorkspace({ companyId, companyName, actorName, 
           title: "Último movimiento",
           body: `${orderCode(order.id)} · ${order.customer_name}: ${describeEvent(latestEvent)}.`,
           timestamp: new Date(latestEvent.created_at).getTime(),
+          orderId: order.id,
         });
       }
     }
@@ -1075,33 +1077,6 @@ export default function DashboardWorkspace({ companyId, companyName, actorName, 
   const rangeLabel = formatRangeLabel(dateFrom, dateTo);
   const periodMeta = PERIOD_META[period];
   const companyDisplayName = company?.name ?? companyName;
-
-  /* ---------- Acciones de sincronización ---------- */
-  async function syncNow(kind: "orders" | "map") {
-    if (syncing) return;
-    setSyncing(kind);
-    const result = await loadData();
-    if (!result.stale) {
-      if (result.ok) {
-        const timestamp = Date.now();
-        setNowMs(timestamp);
-        setLoadError("");
-        if (kind === "orders") {
-          setLastOrdersSyncAt(timestamp);
-          restartOrdersTimer();
-          notify("Pedidos y estados actualizados desde Supabase.", "success");
-        } else {
-          setLastMapSyncAt(timestamp);
-          restartMapTimer();
-          notify("Mapa actualizado con los pedidos y ubicaciones actuales.", "success");
-        }
-      } else {
-        setLoadError(result.error ?? "No se pudieron actualizar los datos.");
-        notify("No se pudo actualizar. Revisa la conexión e inténtalo de nuevo.", "error");
-      }
-    }
-    setSyncing(null);
-  }
 
   /* ---------- Acciones de periodo ---------- */
   function selectPeriod(next: PeriodKey) {
@@ -1449,14 +1424,14 @@ export default function DashboardWorkspace({ companyId, companyName, actorName, 
     }
   }
 
-  function markNotificationRead(id: string) {
+  function openNotification(item: NotificationItem) {
     setReadNotifs((previous) => {
-      if (previous.has(id)) return previous;
       const next = new Set(previous);
-      next.add(id);
+      next.add(item.id);
       return next;
     });
-    notify("Notificación marcada como leída.", "info");
+    setOpenMenu(null);
+    window.location.assign(item.orderId ? `/panel/pedidos?focus=${encodeURIComponent(item.orderId)}` : "/panel/pedidos");
   }
 
   function markAllNotificationsRead() {
@@ -1923,7 +1898,7 @@ export default function DashboardWorkspace({ companyId, companyName, actorName, 
                           key={item.id}
                           type="button"
                           className={`d-notif-item ${isRead ? "is-read" : ""}`}
-                          onClick={() => markNotificationRead(item.id)}
+                          onClick={() => openNotification(item)}
                         >
                           <span className={`d-notif-icon is-${item.tone}`}><Icon size={16} aria-hidden="true" /></span>
                           <span className="d-notif-body">
@@ -2152,38 +2127,18 @@ export default function DashboardWorkspace({ companyId, companyName, actorName, 
                   <MapPin size={15} aria-hidden="true" className="d-sync-icon is-brand" />
                   <span className="d-sync-chip-label">Mapa (cada 4 min):</span>
                   <span className="d-sync-fresh">Mapa actualizado: <strong className="d-js-map-freshness">{mapFreshness}</strong></span>
-                  <span className="d-sync-next">· Próxima actualización en <strong className="d-js-map-countdown">{mapCountdown}</strong></span>
+                  {hasActivity
+                    ? <span className="d-sync-next">· Próxima actualización en <strong className="d-js-map-countdown">{mapCountdown}</strong></span>
+                    : <span className="d-sync-next">· Pausada (sin actividad)</span>}
                 </div>
                 <div className="d-sync-chip" data-interval-ms={ORDERS_INTERVAL_MS}>
                   <PackageCheck size={15} aria-hidden="true" className="d-sync-icon is-emerald" />
                   <span className="d-sync-chip-label">Pedidos (cada 30 s):</span>
                   <span className="d-sync-fresh">Pedidos actualizados: <strong className="d-js-orders-freshness">{ordersFreshness}</strong></span>
-                  <span className="d-sync-next">· Próxima sync en <strong className="d-js-orders-countdown">{ordersCountdown}</strong></span>
+                  {hasActivity
+                    ? <span className="d-sync-next">· Próxima sync en <strong className="d-js-orders-countdown">{ordersCountdown}</strong></span>
+                    : <span className="d-sync-next">· Pausada (sin actividad)</span>}
                 </div>
-              </div>
-              <div className="d-sync-actions">
-                <button
-                  type="button"
-                  id="d-sync-map"
-                  className="d-btn d-btn-soft d-btn-sm"
-                  onClick={() => void syncNow("map")}
-                  disabled={syncing !== null}
-                  title="Vuelve a consultar en Supabase los pedidos y sus ubicaciones."
-                >
-                  <RefreshCw size={14} aria-hidden="true" className={syncing === "map" ? "d-spin" : undefined} />
-                  {syncing === "map" ? "Actualizando…" : "Actualizar ubicación ahora"}
-                </button>
-                <button
-                  type="button"
-                  id="d-sync-orders"
-                  className="d-btn d-btn-soft d-btn-sm"
-                  onClick={() => void syncNow("orders")}
-                  disabled={syncing !== null}
-                  title="Vuelve a consultar en Supabase pedidos, estados y asignaciones."
-                >
-                  <RotateCw size={14} aria-hidden="true" className={syncing === "orders" ? "d-spin" : undefined} />
-                  {syncing === "orders" ? "Sincronizando…" : "Forzar sync de pedidos (30s)"}
-                </button>
               </div>
             </section>
 
