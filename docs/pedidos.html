@@ -1,0 +1,1185 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Gestión y Monitoreo de Pedidos de LOGÍSTICA A&C — vista previa interactiva autocontenida." />
+  <meta name="color-scheme" content="light" />
+  <title>LOGÍSTICA A&C | Gestión y Monitoreo de Pedidos</title>
+
+  <!-- Tailwind CSS (build de navegador v4, servido por jsDelivr) -->
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+  <!-- Tema de marca (equivalente a tailwind.config de la Play CDN v3) -->
+  <style type="text/tailwindcss">
+    @theme {
+      --color-navy: #0B192C;
+      --color-brand: #FF6B00;
+      --color-brand-dark: #E05A00;
+      --color-brand-soft: #FFF4EC;
+      --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+    }
+  </style>
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <style>
+    /* ============================================================
+       Base
+       ============================================================ */
+    html {
+      scroll-behavior: smooth;
+      scroll-padding-top: 5.5rem;
+    }
+    body {
+      font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+    }
+    ::selection {
+      background: #ffe4d1;
+      color: #3b1a00;
+    }
+    a:focus-visible,
+    button:focus-visible,
+    input:focus-visible,
+    select:focus-visible {
+      outline: 2px solid #ff6b00;
+      outline-offset: 2px;
+    }
+
+    /* Efecto hover suave para las herramientas superiores */
+    .top-tool {
+      transition: all 300ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .top-tool:hover {
+      transform: translateY(-1px);
+    }
+
+    /* ============================================================
+       Navegación superior: subrayado animado (misma identidad)
+       ============================================================ */
+    .nav-link {
+      position: relative;
+    }
+    .nav-link::after {
+      content: '';
+      position: absolute;
+      left: 12px;
+      right: 12px;
+      bottom: 0;
+      height: 2px;
+      border-radius: 9999px;
+      background: #ff6b00;
+      transform: scaleX(0);
+      opacity: 0;
+      transition: transform 0.3s ease-out, opacity 0.3s ease-out;
+    }
+    .nav-link:hover::after,
+    .nav-link:focus-visible::after,
+    .nav-link.nav-active::after {
+      transform: scaleX(1);
+      opacity: 1;
+    }
+    .nav-link.nav-active {
+      color: #ffffff;
+    }
+
+    /* ============================================================
+       Botones de periodo (filtro temporal)
+       ============================================================ */
+    .period-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.4rem 0.75rem;
+      border: 1px solid #e2e8f0;
+      border-radius: 0.75rem;
+      background: #ffffff;
+      color: #475569;
+      font-size: 0.75rem;
+      font-weight: 600;
+      white-space: nowrap;
+      transition: all 0.3s ease-out;
+    }
+    .period-btn:hover {
+      color: #ff6b00;
+      border-color: rgba(255, 107, 0, 0.4);
+    }
+    .period-btn.is-active {
+      background: #ff6b00;
+      border-color: #ff6b00;
+      color: #ffffff;
+      box-shadow: 0 8px 18px -10px rgba(255, 107, 0, 0.85);
+    }
+    .period-btn.is-active:hover {
+      background: #e05a00;
+      border-color: #e05a00;
+      color: #ffffff;
+    }
+
+    /* ============================================================
+       Toasts
+       ============================================================ */
+    #toastStack {
+      position: fixed;
+      right: 1rem;
+      bottom: 1rem;
+      z-index: 80;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 0.5rem;
+      pointer-events: none;
+    }
+    @media (min-width: 640px) {
+      #toastStack { right: 1.5rem; bottom: 1.5rem; }
+    }
+    .toast-item {
+      animation: toast-in 0.25s ease-out;
+    }
+    .toast-out {
+      opacity: 0;
+      transform: translateY(8px);
+      transition: opacity 0.2s ease-out, transform 0.2s ease-out;
+    }
+
+    /* ============================================================
+       Modal
+       ============================================================ */
+    .modal-overlay {
+      transition: opacity 0.2s ease-out;
+    }
+    .modal-panel {
+      animation: dialog-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+
+    @keyframes toast-in {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes dialog-in {
+      from { opacity: 0; transform: translateY(8px) scale(0.98); }
+      to { opacity: 1; transform: none; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+  </style>
+</head>
+
+<body class="flex min-h-screen flex-col bg-slate-50 font-sans text-slate-900 antialiased">
+
+  <!-- ==================== BARRA SUPERIOR ==================== -->
+  <header id="top" class="sticky top-0 z-40 bg-navy text-white shadow-lg shadow-slate-950/10">
+    <div class="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-3 sm:px-6">
+
+      <!-- Marca -->
+      <a href="#top" class="top-tool flex items-center gap-3 rounded-xl px-1 py-1 hover:bg-white/[0.05]">
+        <span class="flex items-center justify-center rounded-lg bg-brand px-2.5 py-1.5 text-base font-black tracking-wider text-white shadow-sm">A&amp;C</span>
+        <span class="leading-tight">
+          <span class="block text-[13px] font-bold uppercase tracking-wide sm:text-sm">LOGÍSTICA A&amp;C</span>
+          <span class="hidden text-[10px] font-medium uppercase tracking-widest text-slate-400 sm:block">CONEXIÓN EXACTA, ENTREGA PERFECTA</span>
+        </span>
+      </a>
+
+      <!-- Navegación escritorio -->
+      <nav class="hidden h-16 items-center gap-1 text-sm font-medium lg:flex" aria-label="Navegación principal">
+        <a href="#dashboard" data-nav="Dashboard"
+           class="nav-link flex h-16 items-center px-3 text-slate-300 transition-all duration-300 ease-out hover:bg-white/[0.05] hover:text-white">Dashboard</a>
+        <a href="#pedidos" data-nav="Pedidos" aria-current="page"
+           class="nav-link nav-active flex h-16 items-center px-3 text-white transition-all duration-300 ease-out hover:bg-white/[0.05] hover:text-white">Pedidos</a>
+        <a href="#equipo" data-nav="Equipo & Gestión"
+           class="nav-link flex h-16 items-center px-3 text-slate-300 transition-all duration-300 ease-out hover:bg-white/[0.05] hover:text-white">Equipo &amp; Gestión</a>
+        <a href="#clientes" data-nav="Clientes"
+           class="nav-link flex h-16 items-center px-3 text-slate-300 transition-all duration-300 ease-out hover:bg-white/[0.05] hover:text-white">Clientes</a>
+        <a href="#reportes" data-nav="Reportes"
+           class="nav-link flex h-16 items-center px-3 text-slate-300 transition-all duration-300 ease-out hover:bg-white/[0.05] hover:text-white">Reportes</a>
+      </nav>
+
+      <!-- Acciones de usuario -->
+      <div class="flex items-center gap-1 sm:gap-2">
+        <button type="button" id="btnNotifications" aria-label="Notificaciones"
+                class="top-tool group relative rounded-full p-2 text-slate-300 hover:bg-white/10 hover:text-white">
+          <i data-lucide="bell" class="h-5 w-5"></i>
+          <span class="absolute right-1 top-1 h-2 w-2 rounded-full bg-brand"></span>
+        </button>
+
+        <button type="button" id="btnProfile"
+                class="top-tool group hidden items-center gap-2.5 rounded-full p-1.5 text-left hover:bg-white/[0.06] sm:flex">
+          <span class="flex h-8 w-8 items-center justify-center rounded-full bg-orange-100 text-xs font-bold text-orange-700 ring-1 ring-orange-300">AD</span>
+          <span class="hidden leading-tight xl:block">
+            <span class="block text-xs font-semibold text-white">Administrador</span>
+            <span class="block text-[10px] text-slate-400">Gestión de pedidos</span>
+          </span>
+        </button>
+
+        <button type="button" id="btnLogout" aria-label="Cerrar sesión"
+                class="top-tool group flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800/80 px-2 py-2 text-xs font-semibold text-slate-200 hover:border-red-400/40 hover:bg-red-500/10 hover:text-red-100 sm:px-3">
+          <i data-lucide="log-out" class="h-3.5 w-3.5"></i>
+          <span class="hidden xl:inline">Cerrar sesión</span>
+        </button>
+
+        <!-- Menú móvil -->
+        <button type="button" id="btnMobileMenu" aria-label="Abrir menú" aria-expanded="false"
+                class="top-tool rounded-lg p-2 text-slate-300 hover:bg-white/10 hover:text-white lg:hidden">
+          <i data-lucide="menu" class="h-5 w-5"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- Navegación móvil -->
+    <div id="mobileMenu" class="hidden border-t border-white/10 bg-navy lg:hidden">
+      <nav class="mx-auto flex max-w-7xl flex-col gap-1 px-3 py-3 sm:px-6" aria-label="Navegación móvil">
+        <a href="#dashboard" data-nav="Dashboard" class="flex items-center rounded-lg border-l-[3px] border-transparent px-3 py-2.5 text-sm font-medium text-slate-300 transition-all duration-300 ease-out hover:bg-white/[0.06] hover:text-white">Dashboard</a>
+        <a href="#pedidos" data-nav="Pedidos" class="flex items-center rounded-lg border-l-[3px] border-brand bg-white/[0.04] px-3 py-2.5 text-sm font-semibold text-white">Pedidos</a>
+        <a href="#equipo" data-nav="Equipo & Gestión" class="flex items-center rounded-lg border-l-[3px] border-transparent px-3 py-2.5 text-sm font-medium text-slate-300 transition-all duration-300 ease-out hover:bg-white/[0.06] hover:text-white">Equipo &amp; Gestión</a>
+        <a href="#clientes" data-nav="Clientes" class="flex items-center rounded-lg border-l-[3px] border-transparent px-3 py-2.5 text-sm font-medium text-slate-300 transition-all duration-300 ease-out hover:bg-white/[0.06] hover:text-white">Clientes</a>
+        <a href="#reportes" data-nav="Reportes" class="flex items-center rounded-lg border-l-[3px] border-transparent px-3 py-2.5 text-sm font-medium text-slate-300 transition-all duration-300 ease-out hover:bg-white/[0.06] hover:text-white">Reportes</a>
+      </nav>
+    </div>
+  </header>
+
+  <!-- ==================== CONTENIDO PRINCIPAL ==================== -->
+  <main class="mx-auto w-full max-w-7xl flex-1 space-y-6 px-4 py-7 sm:px-6">
+
+    <!-- Encabezado de página + acciones -->
+    <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+      <div>
+        <nav class="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-brand" aria-label="Migas de pan">
+          <span>Operaciones</span>
+          <i data-lucide="chevron-right" class="h-3 w-3 text-slate-400"></i>
+          <span class="text-slate-500">Gestión y Monitoreo de Pedidos</span>
+        </nav>
+        <h1 class="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">Gestión y Monitoreo de Pedidos</h1>
+        <p class="mt-1 text-sm text-slate-500">Consulta, filtra por días, meses o años y administra el estado de cada envío.</p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2.5">
+        <button type="button" id="btnRunTests"
+                class="top-tool inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700 shadow-sm hover:bg-slate-100">
+          <i data-lucide="flask-conical" class="h-4 w-4 text-brand"></i>
+          <span>Probar botones</span>
+        </button>
+        <button type="button" id="btnResetFilters"
+                class="top-tool inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700 shadow-sm hover:bg-slate-100">
+          <i data-lucide="rotate-ccw" class="h-4 w-4"></i>
+          <span>Limpiar filtros</span>
+        </button>
+        <button type="button" id="btnOpenNewOrder"
+                class="top-tool inline-flex items-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-xs font-semibold text-white shadow-sm shadow-brand/20 hover:bg-brand-dark">
+          <i data-lucide="plus" class="h-4 w-4"></i>
+          <span>+ Nuevo Pedido</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- ==================== FILTROS ==================== -->
+    <section class="space-y-4 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm" aria-label="Filtros de pedidos">
+      <!-- Selector de periodo -->
+      <div class="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="mr-1 text-xs font-bold uppercase tracking-wider text-slate-500">Periodo:</span>
+          <button type="button" data-mode="all" class="period-btn is-active">Todos</button>
+          <button type="button" data-mode="today" class="period-btn">Hoy</button>
+          <button type="button" data-mode="7days" class="period-btn">Últimos 7 días</button>
+          <button type="button" data-mode="day" class="period-btn">Por Día</button>
+          <button type="button" data-mode="month" class="period-btn">Por Mes</button>
+          <button type="button" data-mode="year" class="period-btn">Por Año</button>
+        </div>
+        <p id="activeFilterSummary" class="text-xs font-medium text-slate-500">Mostrando todos los pedidos (sin filtro temporal)</p>
+      </div>
+
+      <!-- Controles de día / mes / año + estado + búsqueda -->
+      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <div>
+          <label for="filterDay" class="mb-1 block text-[11px] font-bold uppercase text-slate-500">Día específico</label>
+          <input type="date" id="filterDay"
+                 class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs focus:border-brand focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand/20 disabled:cursor-not-allowed disabled:opacity-50" />
+        </div>
+        <div>
+          <label for="filterMonth" class="mb-1 block text-[11px] font-bold uppercase text-slate-500">Mes</label>
+          <select id="filterMonth"
+                  class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs focus:border-brand focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand/20 disabled:cursor-not-allowed disabled:opacity-50"></select>
+        </div>
+        <div>
+          <label for="filterYear" class="mb-1 block text-[11px] font-bold uppercase text-slate-500">Año</label>
+          <select id="filterYear"
+                  class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs focus:border-brand focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand/20 disabled:cursor-not-allowed disabled:opacity-50"></select>
+        </div>
+        <div>
+          <label for="filterStatus" class="mb-1 block text-[11px] font-bold uppercase text-slate-500">Estado</label>
+          <select id="filterStatus"
+                  class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs focus:border-brand focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand/20">
+            <option value="all">Todos los estados</option>
+            <option value="En ruta">En ruta</option>
+            <option value="Entregado">Entregado</option>
+            <option value="Novedad">Novedad</option>
+            <option value="Asignado">Asignado</option>
+          </select>
+        </div>
+        <div>
+          <label for="searchOrders" class="mb-1 block text-[11px] font-bold uppercase text-slate-500">Buscar</label>
+          <div class="relative">
+            <i data-lucide="search" class="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400"></i>
+            <input type="text" id="searchOrders" placeholder="ID, domiciliario o dirección..."
+                   class="w-full rounded-xl border border-slate-200 bg-slate-50 pl-8 pr-3 py-2 text-xs focus:border-brand focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand/20" />
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 4 TARJETAS RESUMEN ==================== -->
+    <section class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Resumen">
+      <div class="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
+        <div class="flex items-center justify-between text-xs font-semibold text-slate-500">
+          <span>Pedidos Activos</span>
+          <i data-lucide="package" class="h-4 w-4 text-slate-400"></i>
+        </div>
+        <div class="mt-2 flex items-baseline gap-2">
+          <span id="statActive" class="text-3xl font-extrabold text-slate-900">0</span>
+          <span class="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">En operación</span>
+        </div>
+        <p class="mt-1.5 text-xs text-slate-400">En ruta y asignados</p>
+      </div>
+
+      <div class="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
+        <div class="flex items-center justify-between text-xs font-semibold text-slate-500">
+          <span>Entregas Completadas</span>
+          <i data-lucide="check-circle" class="h-4 w-4 text-emerald-500"></i>
+        </div>
+        <div class="mt-2 flex items-baseline gap-2">
+          <span id="statDelivered" class="text-3xl font-extrabold text-slate-900">0</span>
+        </div>
+        <p id="statSuccessRate" class="mt-1.5 text-xs text-slate-400">0% de éxito en el filtro</p>
+      </div>
+
+      <div class="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
+        <div class="flex items-center justify-between text-xs font-semibold text-slate-500">
+          <span>Domiciliarios en Ruta</span>
+          <i data-lucide="bike" class="h-4 w-4 text-brand"></i>
+        </div>
+        <div class="mt-2 flex items-baseline gap-2">
+          <span id="statRiders" class="text-3xl font-extrabold text-slate-900">0</span>
+        </div>
+        <p class="mt-1.5 text-xs text-slate-400">Repartidores con envíos en desplazamiento</p>
+      </div>
+
+      <div class="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
+        <div class="flex items-center justify-between text-xs font-semibold text-slate-500">
+          <span>Incidencias / Novedades</span>
+          <i data-lucide="alert-triangle" class="h-4 w-4 text-amber-500"></i>
+        </div>
+        <div class="mt-2 flex items-baseline gap-2">
+          <span id="statIssues" class="text-3xl font-extrabold text-slate-900">0</span>
+        </div>
+        <p class="mt-1.5 text-xs text-slate-400">Atención inmediata</p>
+      </div>
+    </section>
+
+    <!-- ==================== TABLA ==================== -->
+    <section class="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
+      <div class="flex flex-col gap-2 border-b border-slate-100 p-5 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h2 class="text-lg font-bold text-slate-900">Monitoreo de Pedidos Activos</h2>
+          <p class="text-xs text-slate-500">Listado detallado según los filtros de día, mes, año y estado</p>
+        </div>
+        <span id="tableCountBadge" class="self-start rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600 sm:self-auto">0 pedidos</span>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full border-collapse text-left">
+          <thead>
+            <tr class="border-b border-slate-100 bg-slate-50/80 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+              <th class="px-6 py-3.5">ID Pedido</th>
+              <th class="px-6 py-3.5">Domiciliario</th>
+              <th class="px-6 py-3.5">Destinatario / Dirección</th>
+              <th class="px-6 py-3.5">Hora Salida</th>
+              <th class="px-6 py-3.5">Estado</th>
+              <th class="px-6 py-3.5 text-right">Acciones</th>
+            </tr>
+          </thead>
+          <tbody id="ordersTableBody" class="divide-y divide-slate-100 text-sm"></tbody>
+        </table>
+      </div>
+
+      <!-- Paginación -->
+      <div id="pagination" class="flex flex-col gap-3 border-t border-slate-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+        <p id="paginationSummary" class="text-xs font-medium text-slate-500"></p>
+        <div class="flex items-center gap-1.5">
+          <button type="button" id="btnPrev" aria-label="Página anterior"
+                  class="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 transition-all duration-300 ease-out hover:border-brand/40 hover:text-brand disabled:cursor-not-allowed disabled:opacity-40">Anterior</button>
+          <div id="pageNumbers" class="flex items-center gap-1.5"></div>
+          <button type="button" id="btnNext" aria-label="Página siguiente"
+                  class="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 transition-all duration-300 ease-out hover:border-brand/40 hover:text-brand disabled:cursor-not-allowed disabled:opacity-40">Siguiente</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== FOOTER ==================== -->
+  <footer class="mt-auto border-t border-slate-200/80 bg-white py-4">
+    <div class="mx-auto flex max-w-7xl flex-col items-center justify-between gap-2 px-6 text-xs text-slate-400 sm:flex-row">
+      <p>&copy; <span id="footerYear"></span> LOGÍSTICA A&amp;C. Todos los derechos reservados.</p>
+      <div class="flex gap-5">
+        <a href="#" data-footer="Soporte" class="transition-colors hover:text-slate-700">Soporte</a>
+        <a href="#" data-footer="Términos y Condiciones" class="transition-colors hover:text-slate-700">Términos y Condiciones</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ==================== MODAL GENÉRICO ==================== -->
+  <div id="ordersModal" class="modal-overlay fixed inset-0 z-50 hidden items-center justify-center bg-navy/60 p-4 backdrop-blur-[2px]">
+    <div class="modal-panel w-full max-w-lg space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <h3 id="modalTitle" class="text-base font-bold text-slate-900">Modal</h3>
+        <button type="button" id="btnCloseModal" aria-label="Cerrar" class="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700">
+          <i data-lucide="x" class="h-5 w-5"></i>
+        </button>
+      </div>
+      <div id="modalContent" class="space-y-3 text-sm text-slate-600"></div>
+    </div>
+  </div>
+
+  <!-- Toasts -->
+  <div id="toastStack" aria-live="polite"></div>
+
+  <script>
+    /* ============================================================
+       DATOS DE PRUEBA
+       ============================================================ */
+
+    // Domiciliarios disponibles para asignación y reasignación.
+    const COURIERS = [
+      { name: 'Juan Pérez',     email: 'juanxzp004+courier@gmail.com' },
+      { name: 'Carlos Mendoza', email: 'carlos.m@logistica-ac.com' },
+      { name: 'Sofía Restrepo', email: 'sofia.r@logistica-ac.com' },
+      { name: 'Diego Gómez',    email: 'diego.g@logistica-ac.com' },
+      { name: 'Laura Zapata',   email: 'laura.z@logistica-ac.com' },
+      { name: 'Andrés Ochoa',   email: 'andres.o@logistica-ac.com' },
+    ];
+
+    const courierEmail = (name) => (COURIERS.find((c) => c.name === name) || {}).email || 'operacion@logistica-ac.com';
+
+    // Utilidades de fecha (siempre en formato local YYYY-MM-DD).
+    const pad2 = (n) => String(n).padStart(2, '0');
+    const isoDate = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+    const daysAgo = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return isoDate(d); };
+    const TODAY = isoDate(new Date());
+
+    // Genera el dataset de prueba: mezcla pedidos relativos (hoy / últimos días)
+    // con fechas absolutas repartidas en 2026, 2025 y 2024 para que los filtros
+    // de día, mes y año cambien la tabla y las tarjetas de forma visible.
+    function buildSeedOrders() {
+      return [
+        // Hoy y últimos 7 días (fechas relativas a la fecha actual).
+        { id: 'D-1048', recipient: 'Almacenes El Punto',  address: 'Cra 43A #30-20, El Poblado', rider: 'Juan Pérez',     email: courierEmail('Juan Pérez'),     date: daysAgo(0), time: '17:10', status: 'En ruta' },
+        { id: 'D-1047', recipient: 'Farmacia Vida',       address: 'Calle 10 #43-22, El Poblado', rider: 'Carlos Mendoza', email: courierEmail('Carlos Mendoza'), date: daysAgo(0), time: '16:40', status: 'Asignado' },
+        { id: 'D-1046', recipient: 'Restaurante La Casona', address: 'Calle 50 #70-12, Estadio',   rider: 'Sofía Restrepo', email: courierEmail('Sofía Restrepo'), date: daysAgo(1), time: '15:05', status: 'Entregado' },
+        { id: 'D-1045', recipient: 'Tienda Doña Martha',  address: 'Cra 70 #44-18, Laureles',      rider: 'Diego Gómez',    email: courierEmail('Diego Gómez'),    date: daysAgo(2), time: '14:20', status: 'Novedad' },
+        { id: 'D-1044', recipient: 'Boutique Zafiro',     address: 'C.C. El Tesoro, El Poblado',   rider: 'Laura Zapata',   email: courierEmail('Laura Zapata'),   date: daysAgo(6), time: '13:00', status: 'Entregado' },
+        { id: 'D-1043', recipient: 'Ferretería Central',  address: 'Av. Las Vegas #24-10, Itagüí', rider: 'Andrés Ochoa',   email: courierEmail('Andrés Ochoa'),   date: daysAgo(8), time: '12:30', status: 'En ruta' },
+
+        // Diciembre 2026.
+        { id: 'D-1042', recipient: 'Panadería La Espiga', address: 'Calle 44 #70-08, Laureles',    rider: 'Juan Pérez',     email: courierEmail('Juan Pérez'),     date: '2026-12-18', time: '11:45', status: 'Entregado' },
+        { id: 'D-1041', recipient: 'Clínica Veterinaria Pet', address: 'Cra 80 #34-22, Belén',      rider: 'Carlos Mendoza', email: courierEmail('Carlos Mendoza'), date: '2026-12-12', time: '10:30', status: 'En ruta' },
+        { id: 'D-1040', recipient: 'Librería Central',    address: 'Cra 50 #52-30, Centro',        rider: 'Sofía Restrepo', email: courierEmail('Sofía Restrepo'), date: '2026-12-05', time: '09:15', status: 'Novedad' },
+
+        // Noviembre 2026.
+        { id: 'D-1039', recipient: 'Supermercado Los Olivos', address: 'Calle 30 #65-12, Laureles', rider: 'Diego Gómez', email: courierEmail('Diego Gómez'), date: '2026-11-22', time: '16:00', status: 'Entregado' },
+        { id: 'D-1038', recipient: 'Gimnasio Energy',     address: 'Cra 48 #10-50, Envigado',      rider: 'Laura Zapata',   email: courierEmail('Laura Zapata'),   date: '2026-11-14', time: '14:50', status: 'En ruta' },
+        { id: 'D-1037', recipient: 'Taller Motos Rápidas', address: 'Av. Regional #12-30',         rider: 'Andrés Ochoa',   email: courierEmail('Andrés Ochoa'),   date: '2026-11-03', time: '08:40', status: 'Entregado' },
+
+        // Octubre 2026.
+        { id: 'D-1036', recipient: 'Floristería Gardenia', address: 'Cra 43 #20-12, El Poblado',  rider: 'Juan Pérez',     email: courierEmail('Juan Pérez'),     date: '2026-10-21', time: '13:35', status: 'Entregado' },
+        { id: 'D-1035', recipient: 'Óptica Visión',       address: 'Calle 52 #43-21, Centro',      rider: 'Carlos Mendoza', email: courierEmail('Carlos Mendoza'), date: '2026-10-09', time: '10:10', status: 'Asignado' },
+
+        // Septiembre 2026.
+        { id: 'D-1034', recipient: 'Joyería El Rubí',     address: 'C.C. Oviedo, El Poblado',      rider: 'Sofía Restrepo', email: courierEmail('Sofía Restrepo'), date: '2026-09-18', time: '12:20', status: 'Entregado' },
+        { id: 'D-1033', recipient: 'Droguería SaludPlus', address: 'Cra 65 #34-10, Laureles',      rider: 'Diego Gómez',    email: courierEmail('Diego Gómez'),    date: '2026-09-05', time: '09:55', status: 'Novedad' },
+
+        // Agosto 2026.
+        { id: 'D-1032', recipient: 'Papelería El Rincón', address: 'Calle 33 #70-50, Laureles',    rider: 'Laura Zapata',   email: courierEmail('Laura Zapata'),   date: '2026-08-23', time: '15:40', status: 'Entregado' },
+        { id: 'D-1031', recipient: 'Electro Hogar',       address: 'Cra 46 #10-30, Envigado',      rider: 'Andrés Ochoa',   email: courierEmail('Andrés Ochoa'),   date: '2026-08-11', time: '11:25', status: 'En ruta' },
+
+        // Julio 2026.
+        { id: 'D-1030', recipient: 'Café del Parque',     address: 'Calle 11 #43-10, El Poblado',  rider: 'Juan Pérez',     email: courierEmail('Juan Pérez'),     date: '2026-07-27', time: '16:55', status: 'Entregado' },
+        { id: 'D-1029', recipient: 'Mascotas Felices',    address: 'Cra 70 #30-15, Belén',         rider: 'Carlos Mendoza', email: courierEmail('Carlos Mendoza'), date: '2026-07-06', time: '10:45', status: 'Asignado' },
+
+        // Junio 2026.
+        { id: 'D-1028', recipient: 'Vivero El Jardín',    address: 'Av. Las Palmas #20-10',        rider: 'Sofía Restrepo', email: courierEmail('Sofía Restrepo'), date: '2026-06-19', time: '14:15', status: 'Entregado' },
+        { id: 'D-1027', recipient: 'Zapatería Paso Fino', address: 'Calle 50 #80-20, Estadio',     rider: 'Diego Gómez',    email: courierEmail('Diego Gómez'),    date: '2026-06-02', time: '09:30', status: 'En ruta' },
+
+        // Mayo 2026.
+        { id: 'D-1026', recipient: 'Restaurante La Fogata', address: 'Cra 80 #20-44, Belén',       rider: 'Laura Zapata',   email: courierEmail('Laura Zapata'),   date: '2026-05-15', time: '13:05', status: 'Entregado' },
+        { id: 'D-1025', recipient: 'Ferretería El Maestro', address: 'Calle 45 #70-12, Laureles',  rider: 'Andrés Ochoa',   email: courierEmail('Andrés Ochoa'),   date: '2026-05-01', time: '08:25', status: 'Novedad' },
+
+        // 2025 (años anteriores).
+        { id: 'D-1024', recipient: 'Almacén Central',     address: 'Cra 50 #40-20, Centro',        rider: 'Juan Pérez',     email: courierEmail('Juan Pérez'),     date: '2025-12-10', time: '11:15', status: 'Entregado' },
+        { id: 'D-1023', recipient: 'Minimarket El Vecino', address: 'Calle 12 #43-30, El Poblado',  rider: 'Carlos Mendoza', email: courierEmail('Carlos Mendoza'), date: '2025-11-05', time: '10:05', status: 'En ruta' },
+        { id: 'D-1022', recipient: 'Carnes El Portal',    address: 'Cra 90 #12-40, Itagüí',        rider: 'Sofía Restrepo', email: courierEmail('Sofía Restrepo'), date: '2025-10-18', time: '12:40', status: 'Entregado' },
+        { id: 'D-1021', recipient: 'Helados Polar',       address: 'Calle 30 #80-60, Belén',        rider: 'Diego Gómez',    email: courierEmail('Diego Gómez'),    date: '2025-09-09', time: '15:20', status: 'Asignado' },
+
+        // 2024 (datos históricos).
+        { id: 'D-1020', recipient: 'Librería Universo',   address: 'Cra 48 #60-10, Centro',        rider: 'Laura Zapata',   email: courierEmail('Laura Zapata'),   date: '2024-12-20', time: '09:50', status: 'Entregado' },
+        { id: 'D-1019', recipient: 'Ropa Élite',          address: 'Calle 10 #50-20, El Poblado',   rider: 'Andrés Ochoa',   email: courierEmail('Andrés Ochoa'),   date: '2024-11-11', time: '13:30', status: 'Entregado' },
+      ];
+    }
+
+    // Estado global: los pedidos se guardan en `orders` y se mutan en vivo.
+    let orders = buildSeedOrders();
+    let periodMode = 'all';   // 'all' | 'today' | '7days' | 'day' | 'month' | 'year'
+    let page = 1;             // página actual de la tabla
+    const PAGE_SIZE = 6;      // filas por página
+
+    /* ============================================================
+       HELPERS DE DOM
+       ============================================================ */
+    const $ = (id) => document.getElementById(id);
+    const setInput = (id, value) => { $(id).value = value; };
+    const setSelect = (id, value) => { $(id).value = value; };
+
+    // Nombres de mes para el selector y el resumen.
+    const MONTH_NAMES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+
+    /* ============================================================
+       FILTRADO
+       ============================================================ */
+    function dateParts(dateStr) {
+      const [y, m, d] = dateStr.split('-').map(Number);
+      return { y, m, d };
+    }
+
+    // Devuelve true si el pedido cae dentro del periodo seleccionado.
+    function matchesPeriod(order) {
+      const { y, m } = dateParts(order.date);
+      const dayValue = $('filterDay').value;
+      const monthValue = $('filterMonth').value;
+      const yearValue = $('filterYear').value;
+
+      switch (periodMode) {
+        case 'today': return order.date === TODAY;
+        case '7days': return order.date >= daysAgo(6) && order.date <= TODAY;
+        case 'day':   return dayValue && order.date === dayValue;
+        case 'month': {
+          if (monthValue !== 'all' && m !== Number(monthValue)) return false;
+          if (yearValue !== 'all' && y !== Number(yearValue)) return false;
+          return true;
+        }
+        case 'year':  return yearValue === 'all' || y === Number(yearValue);
+        case 'all':
+        default:      return true;
+      }
+    }
+
+    // Lista completa de pedidos que cumplen periodo + estado + búsqueda.
+    function filteredOrders() {
+      const statusValue = $('filterStatus').value;
+      const searchValue = $('searchOrders').value.trim().toLowerCase();
+
+      return orders.filter((order) => {
+        if (!matchesPeriod(order)) return false;
+        if (statusValue !== 'all' && order.status !== statusValue) return false;
+        if (searchValue) {
+          const haystack = `${order.id} ${order.rider} ${order.email} ${order.recipient} ${order.address}`.toLowerCase();
+          if (!haystack.includes(searchValue)) return false;
+        }
+        return true;
+      });
+    }
+
+    /* ============================================================
+       RENDER
+       ============================================================ */
+    function statusBadge(status) {
+      const map = {
+        'Entregado': { cls: 'bg-emerald-50 text-emerald-700 border-emerald-200', icon: 'check' },
+        'Novedad':   { cls: 'bg-amber-50 text-amber-700 border-amber-200', icon: 'alert-triangle' },
+        'En ruta':   { cls: 'bg-orange-50 text-orange-700 border-orange-200', icon: 'truck' },
+        'Asignado':  { cls: 'bg-slate-100 text-slate-700 border-slate-200', icon: 'clock' },
+      };
+      const b = map[status] || map['Asignado'];
+      return `<span class="inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${b.cls}"><i data-lucide="${b.icon}" class="h-3 w-3"></i> ${status}</span>`;
+    }
+
+    function render() {
+      const filtered = filteredOrders();
+
+      // --- Tarjetas resumen (se calculan sobre TODO el filtro, no la página). ---
+      const activeCount = filtered.filter((o) => o.status === 'En ruta' || o.status === 'Asignado').length;
+      const deliveredCount = filtered.filter((o) => o.status === 'Entregado').length;
+      const issuesCount = filtered.filter((o) => o.status === 'Novedad').length;
+      const ridersCount = new Set(filtered.filter((o) => o.status === 'En ruta').map((o) => o.rider)).size;
+      const successRate = filtered.length ? Math.round((deliveredCount / filtered.length) * 100) : 0;
+
+      $('statActive').textContent = activeCount;
+      $('statDelivered').textContent = deliveredCount;
+      $('statSuccessRate').textContent = `${successRate}% de éxito en el filtro`;
+      $('statRiders').textContent = ridersCount;
+      $('statIssues').textContent = issuesCount;
+
+      // --- Tabla (paginada). ---
+      const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+      page = Math.min(page, totalPages);
+      const start = (page - 1) * PAGE_SIZE;
+      const pageItems = filtered.slice(start, start + PAGE_SIZE);
+
+      const tbody = $('ordersTableBody');
+      $('tableCountBadge').textContent = `${filtered.length} ${filtered.length === 1 ? 'pedido' : 'pedidos'}`;
+
+      if (pageItems.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" class="px-6 py-12 text-center text-xs text-slate-400">No hay pedidos que coincidan con el filtro seleccionado.</td></tr>`;
+      } else {
+        tbody.innerHTML = pageItems.map((o) => `
+          <tr class="transition-colors hover:bg-slate-50/70">
+            <td class="px-6 py-4 font-bold text-slate-900">${o.id}</td>
+            <td class="px-6 py-4">
+              <p class="font-semibold text-slate-800">${o.rider}</p>
+              <p class="text-xs text-slate-400">${o.email}</p>
+            </td>
+            <td class="px-6 py-4">
+              <p class="font-semibold text-slate-800">${o.recipient}</p>
+              <p class="text-xs text-slate-500">${o.address}</p>
+            </td>
+            <td class="px-6 py-4 text-xs text-slate-600">
+              <span class="font-semibold text-slate-800">${o.date}</span> · ${o.time}
+            </td>
+            <td class="px-6 py-4">${statusBadge(o.status)}</td>
+            <td class="px-6 py-4 text-right">
+              <div class="inline-flex items-center gap-1.5">
+                <button type="button" data-action="tracking" data-id="${o.id}" class="rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-200 hover:text-slate-900">Ver tracking</button>
+                <button type="button" data-action="manage" data-id="${o.id}" class="rounded-lg bg-orange-50 px-3 py-1.5 text-xs font-semibold text-orange-700 transition-colors hover:bg-orange-100 hover:text-orange-800">Gestionar</button>
+              </div>
+            </td>
+          </tr>
+        `).join('');
+      }
+
+      // --- Paginación. ---
+      renderPagination(filtered.length, totalPages, start, pageItems.length);
+
+      // Refresca los iconos Lucide que se acaban de inyectar.
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function renderPagination(totalItems, totalPages, start, shownCount) {
+      const summary = totalItems === 0
+        ? '0 resultados'
+        : `Mostrando ${start + 1}–${start + shownCount} de ${totalItems} pedidos`;
+      $('paginationSummary').textContent = summary;
+
+      const prev = $('btnPrev');
+      const next = $('btnNext');
+      prev.disabled = page <= 1;
+      next.disabled = page >= totalPages;
+
+      // Números de página (con ventana simple: todos si son pocos, sino ventana).
+      const numbers = $('pageNumbers');
+      const pages = [];
+      const windowSize = 5;
+      let from = Math.max(1, page - Math.floor(windowSize / 2));
+      let to = Math.min(totalPages, from + windowSize - 1);
+      if (to - from + 1 < windowSize) from = Math.max(1, to - windowSize + 1);
+      for (let p = from; p <= to; p++) pages.push(p);
+
+      numbers.innerHTML = pages.map((p) => `
+        <button type="button" data-page="${p}" aria-label="Página ${p}"
+                class="min-w-[2rem] rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-all duration-300 ease-out ${p === page ? 'border-brand bg-brand text-white' : 'border-slate-200 bg-white text-slate-600 hover:border-brand/40 hover:text-brand'}">${p}</button>
+      `).join('');
+    }
+
+    /* ============================================================
+       FILTROS (interacción)
+       ============================================================ */
+    function updatePeriodControls() {
+      const day = $('filterDay');
+      const month = $('filterMonth');
+      const year = $('filterYear');
+      day.disabled = periodMode !== 'day';
+      month.disabled = periodMode !== 'month';
+      year.disabled = periodMode !== 'month' && periodMode !== 'year';
+    }
+
+    function updatePeriodSummary() {
+      const dayValue = $('filterDay').value;
+      const monthValue = $('filterMonth').value;
+      const yearValue = $('filterYear').value;
+      const monthName = monthValue === 'all' ? 'Todos' : MONTH_NAMES[Number(monthValue) - 1];
+
+      let text;
+      switch (periodMode) {
+        case 'today':  text = `Hoy — ${TODAY}`; break;
+        case '7days':  text = `Últimos 7 días — ${daysAgo(6)} al ${TODAY}`; break;
+        case 'day':    text = dayValue ? `Día — ${dayValue}` : 'Selecciona un día'; break;
+        case 'month':  text = `Mes — ${monthName} ${yearValue}`; break;
+        case 'year':   text = `Año — ${yearValue}`; break;
+        default:       text = 'Mostrando todos los pedidos (sin filtro temporal)';
+      }
+      $('activeFilterSummary').textContent = text;
+    }
+
+    function setMode(mode) {
+      periodMode = mode;
+      page = 1;
+      document.querySelectorAll('.period-btn').forEach((btn) => {
+        btn.classList.toggle('is-active', btn.dataset.mode === mode);
+      });
+      updatePeriodControls();
+      updatePeriodSummary();
+      render();
+    }
+
+    /* ============================================================
+       MODALES
+       ============================================================ */
+    function openModal(title, html) {
+      $('modalTitle').textContent = title;
+      $('modalContent').innerHTML = html;
+      const modal = $('ordersModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function closeModal() {
+      const modal = $('ordersModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    // Línea de tiempo derivada del estado actual del pedido.
+    function buildTimeline(order) {
+      const base = [
+        { label: 'Pedido creado', detail: 'Registro en plataforma', time: order.time, done: true, kind: 'ok' },
+        { label: 'Domiciliario asignado', detail: order.rider, time: order.time, done: true, kind: 'ok' },
+      ];
+      if (order.status === 'Asignado') {
+        base.push(
+          { label: 'En ruta', detail: 'Pendiente de salida', time: '—', done: false, kind: 'pending' },
+          { label: 'Entrega', detail: 'Pendiente', time: '—', done: false, kind: 'pending' },
+        );
+      } else if (order.status === 'En ruta') {
+        base.push(
+          { label: 'En ruta', detail: 'En desplazamiento', time: order.time, done: true, kind: 'ok' },
+          { label: 'Entrega', detail: 'Pendiente', time: '—', done: false, kind: 'pending' },
+        );
+      } else if (order.status === 'Entregado') {
+        base.push(
+          { label: 'En ruta', detail: 'En desplazamiento', time: order.time, done: true, kind: 'ok' },
+          { label: 'Entrega', detail: 'Entregado al destinatario', time: order.time, done: true, kind: 'ok' },
+        );
+      } else { // Novedad
+        base.push(
+          { label: 'En ruta', detail: 'En desplazamiento', time: order.time, done: true, kind: 'ok' },
+          { label: 'Novedad registrada', detail: 'Requiere revisión', time: order.time, done: true, kind: 'issue' },
+        );
+      }
+      return base;
+    }
+
+    function openTracking(order) {
+      const steps = buildTimeline(order);
+      const timelineHtml = steps.map((step) => {
+        const icon = step.kind === 'issue'
+          ? '<i data-lucide="alert-triangle" class="h-4 w-4 text-amber-500"></i>'
+          : step.done
+            ? '<i data-lucide="check-circle-2" class="h-4 w-4 text-emerald-500"></i>'
+            : '<i data-lucide="circle" class="h-4 w-4 text-slate-300"></i>';
+        return `
+          <div class="flex gap-3">
+            <div class="flex flex-col items-center">${icon}<span class="mt-1 w-px flex-1 ${step === steps[steps.length - 1] ? 'bg-transparent' : 'bg-slate-200'}"></span></div>
+            <div class="pb-4">
+              <p class="font-semibold ${step.done ? 'text-slate-800' : 'text-slate-400'}">${step.label}</p>
+              <p class="text-xs text-slate-500">${step.detail} · ${step.time}</p>
+            </div>
+          </div>`;
+      }).join('');
+
+      openModal(`Tracking del Pedido ${order.id}`, `
+        <div class="rounded-xl bg-slate-50 p-3 text-xs">
+          <p><strong>Domiciliario:</strong> ${order.rider}</p>
+          <p><strong>Destinatario:</strong> ${order.recipient}</p>
+          <p><strong>Dirección:</strong> ${order.address}</p>
+          <p><strong>Fecha / Hora:</strong> ${order.date} · ${order.time}</p>
+          <p><strong>Estado actual:</strong> ${order.status}</p>
+        </div>
+        <div class="pt-1">${timelineHtml}</div>
+        <div class="flex justify-end pt-1">
+          <button type="button" onclick="closeModal()" class="rounded-xl bg-navy px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-slate-800">Cerrar</button>
+        </div>`);
+    }
+
+    function openManage(order) {
+      const courierOptions = COURIERS.map((c) => `<option value="${c.name}" ${c.name === order.rider ? 'selected' : ''}>${c.name}</option>`).join('');
+      openModal(`Gestionar Pedido ${order.id}`, `
+        <div>
+          <label class="mb-1 block text-xs font-semibold text-slate-700">Cambiar estado</label>
+          <select id="editOrderStatus" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs focus:border-brand focus:outline-none">
+            ${['Asignado', 'En ruta', 'Entregado', 'Novedad'].map((s) => `<option value="${s}" ${s === order.status ? 'selected' : ''}>${s}</option>`).join('')}
+          </select>
+        </div>
+        <div>
+          <label class="mb-1 block text-xs font-semibold text-slate-700">Reasignar domiciliario</label>
+          <select id="editOrderRider" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs focus:border-brand focus:outline-none">${courierOptions}</select>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal()" class="rounded-xl bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-200">Cancelar</button>
+          <button type="button" onclick="saveManagedOrder('${order.id}')" class="rounded-xl bg-brand px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-brand-dark">Guardar cambios</button>
+        </div>`);
+    }
+
+    function openNewOrder() {
+      const courierOptions = COURIERS.map((c) => `<option value="${c.name}">${c.name}</option>`).join('');
+      openModal('Crear Nuevo Pedido', `
+        <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+          <div>
+            <label class="mb-1 block text-xs font-semibold text-slate-700">Destinatario</label>
+            <input id="newRecipient" type="text" placeholder="Ej. Almacén El Punto" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs focus:border-brand focus:outline-none" />
+          </div>
+          <div>
+            <label class="mb-1 block text-xs font-semibold text-slate-700">Dirección</label>
+            <input id="newAddress" type="text" placeholder="Ej. Calle 30 #45-10, Medellín" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs focus:border-brand focus:outline-none" />
+          </div>
+          <div>
+            <label class="mb-1 block text-xs font-semibold text-slate-700">Domiciliario</label>
+            <select id="newRider" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs focus:border-brand focus:outline-none">${courierOptions}</select>
+          </div>
+          <div>
+            <label class="mb-1 block text-xs font-semibold text-slate-700">Fecha</label>
+            <input id="newDate" type="date" value="${TODAY}" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs focus:border-brand focus:outline-none" />
+          </div>
+          <div>
+            <label class="mb-1 block text-xs font-semibold text-slate-700">Hora de salida</label>
+            <input id="newTime" type="time" value="${new Date().toTimeString().slice(0,5)}" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs focus:border-brand focus:outline-none" />
+          </div>
+          <div>
+            <label class="mb-1 block text-xs font-semibold text-slate-700">Estado inicial</label>
+            <select id="newStatus" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs focus:border-brand focus:outline-none">
+              <option value="Asignado" selected>Asignado</option>
+              <option value="En ruta">En ruta</option>
+              <option value="Entregado">Entregado</option>
+              <option value="Novedad">Novedad</option>
+            </select>
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal()" class="rounded-xl bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-200">Cancelar</button>
+          <button type="button" onclick="createOrder()" class="rounded-xl bg-brand px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-brand-dark">Crear pedido</button>
+        </div>`);
+    }
+
+    /* ============================================================
+       ACCIONES DE MODALES
+       ============================================================ */
+    window.saveManagedOrder = (id) => {
+      const order = orders.find((o) => o.id === id);
+      if (!order) return;
+      order.status = $('editOrderStatus').value;
+      order.rider = $('editOrderRider').value;
+      order.email = courierEmail(order.rider);
+      closeModal();
+      render();
+      showToast(`Pedido ${id} actualizado: ${order.status} · ${order.rider}`);
+    };
+
+    window.createOrder = () => {
+      const recipient = $('newRecipient').value.trim() || 'Destinatario sin nombre';
+      const address = $('newAddress').value.trim() || 'Dirección por confirmar';
+      const rider = $('newRider').value;
+      const date = $('newDate').value || TODAY;
+      const time = $('newTime').value || '12:00';
+      const status = $('newStatus').value;
+      const numeric = orders.length ? Math.max(...orders.map((o) => Number(o.id.replace('D-', '')))) + 1 : 1001;
+      const id = `D-${numeric}`;
+      orders.unshift({ id, recipient, address, rider, email: courierEmail(rider), date, time, status });
+      // Si el nuevo pedido no está en el periodo actual, cambia a "Todos" para que sea visible.
+      if (!matchesPeriod(orders[0])) setMode('all');
+      closeModal();
+      page = 1;
+      render();
+      showToast(`Pedido ${id} creado`);
+      return id;
+    };
+
+    /* ============================================================
+       TOASTS
+       ============================================================ */
+    function showToast(message, kind = 'success') {
+      const stack = $('toastStack');
+      const toast = document.createElement('div');
+      const icon = kind === 'success' ? 'check-circle-2' : 'info';
+      const color = kind === 'success' ? 'text-emerald-400' : 'text-sky-400';
+      toast.className = 'toast-item pointer-events-auto flex items-center gap-2.5 rounded-xl border border-slate-700 bg-navy px-4 py-3 text-xs font-medium text-white shadow-xl';
+      toast.innerHTML = `<i data-lucide="${icon}" class="h-4 w-4 ${color} shrink-0"></i><span>${message}</span>`;
+      stack.appendChild(toast);
+      if (window.lucide) lucide.createIcons();
+      setTimeout(() => {
+        toast.classList.add('toast-out');
+        setTimeout(() => toast.remove(), 200);
+      }, 2600);
+    }
+
+    /* ============================================================
+       AUDITORÍA DE BOTONES
+       ============================================================ */
+    function runAudit() {
+      const results = [];
+      const step = (name, fn) => {
+        try { fn(); results.push({ name, ok: true }); }
+        catch (err) { results.push({ name, ok: false, detail: err.message }); }
+      };
+
+      // 1. Dependencias externas (Tailwind se comprueba por estilo ya compilado).
+      step('Tailwind CSS compilado', () => {
+        const probe = document.createElement('span');
+        probe.className = 'bg-navy';
+        probe.style.cssText = 'position:absolute;visibility:hidden;width:1px;height:1px;';
+        document.body.appendChild(probe);
+        const bg = getComputedStyle(probe).backgroundColor;
+        probe.remove();
+        if (bg !== 'rgb(11, 25, 44)') throw new Error('Tailwind no compiló la clase bg-navy');
+      });
+      step('Lucide cargado', () => { if (!window.lucide) throw new Error('lucide no está definido'); });
+
+      // 2. Filtros de periodo.
+      step('Botones de periodo', () => {
+        ['all', 'today', '7days', 'day', 'month', 'year'].forEach((mode) => {
+          const btn = document.querySelector(`[data-mode="${mode}"]`);
+          if (!btn) throw new Error(`Falta botón de modo ${mode}`);
+          btn.click();
+        });
+      });
+
+      // 3. Filtro por estado (debe dejar solo Novedad en la tabla).
+      step('Filtro por estado', () => {
+        setSelect('filterStatus', 'Novedad'); render();
+        const rows = [...$('ordersTableBody').querySelectorAll('tr')];
+        const allNovedad = rows.length > 0 && rows.every((r) => r.textContent.includes('Novedad'));
+        if (!allNovedad) throw new Error('El filtro por estado no filtra correctamente');
+      });
+
+      // 4. Búsqueda.
+      step('Buscador', () => {
+        setSelect('filterStatus', 'all');
+        setInput('searchOrders', 'D-1048'); render();
+        const ids = [...$('ordersTableBody').querySelectorAll('tr')].map((r) => (r.textContent.match(/D-\d+/) || [])[0]);
+        if (!ids.includes('D-1048')) throw new Error('El buscador no encontró D-1048');
+      });
+
+      // 5. Paginación.
+      step('Paginación', () => {
+        setInput('searchOrders', '');
+        setMode('all');
+        const total = filteredOrders().length;
+        if (total > PAGE_SIZE) {
+          page = 1; render();
+          const before = page;
+          $('btnNext').click();
+          if (page !== before + 1) throw new Error('El botón siguiente no cambió de página');
+          page = 1; render();
+        } else {
+          throw new Error('No hay suficientes pedidos para paginar');
+        }
+      });
+
+      // 6. Modal Nuevo Pedido.
+      step('Modal Nuevo Pedido', () => {
+        const initialLength = orders.length;
+        openNewOrder();
+        if ($('ordersModal').classList.contains('hidden')) throw new Error('El modal no se abrió');
+        setInput('newRecipient', 'Auditoría de prueba');
+        setInput('newAddress', 'Calle 1 #1-1, Prueba');
+        const id = createOrder();
+        if (orders.length !== initialLength + 1) throw new Error('No se creó el pedido');
+        orders = orders.filter((o) => o.id !== id); // limpieza de la prueba
+        render();
+      });
+
+      // 7. Modal Tracking.
+      step('Modal Ver tracking', () => {
+        const order = orders[0];
+        openTracking(order);
+        if (!($('modalTitle').textContent || '').includes('Tracking')) throw new Error('El modal de tracking no se abrió');
+        closeModal();
+      });
+
+      // 8. Modal Gestionar (cambiar estado y reasignar).
+      step('Modal Gestionar', () => {
+        const order = orders[0];
+        const original = { status: order.status, rider: order.rider, email: order.email };
+        openManage(order);
+        setSelect('editOrderStatus', order.status === 'Entregado' ? 'En ruta' : 'Entregado');
+        const other = COURIERS.find((c) => c.name !== order.rider)?.name || COURIERS[0].name;
+        setSelect('editOrderRider', other);
+        saveManagedOrder(order.id);
+        const updated = orders.find((o) => o.id === order.id);
+        if (!updated) throw new Error('No se encontró el pedido gestionado');
+        // Revierte al estado original para no alterar los datos.
+        updated.status = original.status;
+        updated.rider = original.rider;
+        updated.email = original.email;
+        render();
+      });
+
+      // 9. Botones superiores (nav / perfil / logout).
+      step('Botones superiores', () => {
+        ['btnNotifications', 'btnProfile', 'btnLogout'].forEach((id) => $(id).click());
+        if ($('toastStack').children.length === 0) throw new Error('Los botones superiores no generaron toasts');
+      });
+
+      // 10. Limpiar filtros.
+      step('Limpiar filtros', () => { resetFilters(); });
+
+      // Restaura el estado inicial.
+      setMode('all');
+      setSelect('filterStatus', 'all');
+      setInput('searchOrders', '');
+      render();
+
+      // Muestra el resultado.
+      const passed = results.filter((r) => r.ok).length;
+      openModal('Auditoría de botones', `
+        <p class="text-xs text-slate-500">Se ejecutaron ${results.length} comprobaciones sobre los botones, filtros y modales.</p>
+        <ul class="space-y-1.5">
+          ${results.map((r) => `<li class="flex items-start gap-2 text-xs"><i data-lucide="${r.ok ? 'check-circle-2' : 'x-circle'}" class="h-4 w-4 shrink-0 ${r.ok ? 'text-emerald-500' : 'text-red-500'}"></i><span class="${r.ok ? 'text-slate-700' : 'text-red-600'}">${r.name}${r.ok ? '' : ` — ${r.detail}`}</span></li>`).join('')}
+        </ul>
+        <div class="rounded-xl bg-emerald-50 px-3 py-2.5 text-xs font-semibold text-emerald-700">${passed}/${results.length} comprobaciones correctas.</div>
+        <div class="flex justify-end pt-1">
+          <button type="button" onclick="closeModal()" class="rounded-xl bg-navy px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-slate-800">Listo</button>
+        </div>`);
+    }
+
+    /* ============================================================
+       EVENTOS
+       ============================================================ */
+    function resetFilters() {
+      periodMode = 'all';
+      page = 1;
+      $('filterStatus').value = 'all';
+      $('searchOrders').value = '';
+      document.querySelectorAll('.period-btn').forEach((btn) => btn.classList.toggle('is-active', btn.dataset.mode === 'all'));
+      updatePeriodControls();
+      updatePeriodSummary();
+      render();
+      showToast('Filtros restablecidos');
+    }
+
+    // Inicializa selectores de mes y año.
+    function initSelectors() {
+      const monthSelect = $('filterMonth');
+      MONTH_NAMES.forEach((name, index) => {
+        const option = document.createElement('option');
+        option.value = String(index + 1);
+        option.textContent = name;
+        if (index === new Date().getMonth()) option.selected = true;
+        monthSelect.appendChild(option);
+      });
+
+      const yearSelect = $('filterYear');
+      const years = [...new Set(orders.map((o) => o.date.split('-')[0]))].sort((a, b) => b - a);
+      years.forEach((year) => {
+        const option = document.createElement('option');
+        option.value = year;
+        option.textContent = year;
+        if (year === String(new Date().getFullYear())) option.selected = true;
+        yearSelect.appendChild(option);
+      });
+      // Añade "Todos los años" al inicio (usado solo en modo año).
+      const allOption = document.createElement('option');
+      allOption.value = 'all';
+      allOption.textContent = 'Todos los años';
+      yearSelect.prepend(allOption);
+
+      // Fecha por defecto para el selector de día.
+      $('filterDay').value = TODAY;
+      $('footerYear').textContent = new Date().getFullYear();
+    }
+
+    // Delegación de clics en la tabla (tracking / gestionar / paginación).
+    document.addEventListener('click', (event) => {
+      const tracking = event.target.closest('[data-action="tracking"]');
+      if (tracking) {
+        const order = orders.find((o) => o.id === tracking.dataset.id);
+        if (order) openTracking(order);
+        return;
+      }
+      const manage = event.target.closest('[data-action="manage"]');
+      if (manage) {
+        const order = orders.find((o) => o.id === manage.dataset.id);
+        if (order) openManage(order);
+        return;
+      }
+      const pageBtn = event.target.closest('[data-page]');
+      if (pageBtn) {
+        page = Number(pageBtn.dataset.page);
+        render();
+        return;
+      }
+    });
+
+    // Selector de periodo.
+    document.querySelectorAll('.period-btn').forEach((btn) => {
+      btn.addEventListener('click', () => setMode(btn.dataset.mode));
+    });
+
+    // Controles de filtro.
+    ['filterDay', 'filterMonth', 'filterYear', 'filterStatus', 'searchOrders'].forEach((id) => {
+      $(id).addEventListener('input', () => { page = 1; render(); });
+      $(id).addEventListener('change', () => { page = 1; render(); });
+    });
+
+    // Acciones de cabecera.
+    $('btnOpenNewOrder').addEventListener('click', openNewOrder);
+    $('btnResetFilters').addEventListener('click', resetFilters);
+    $('btnRunTests').addEventListener('click', runAudit);
+    $('btnCloseModal').addEventListener('click', closeModal);
+    $('ordersModal').addEventListener('click', (event) => {
+      if (event.target.id === 'ordersModal') closeModal();
+    });
+
+    // Paginación.
+    $('btnPrev').addEventListener('click', () => { if (page > 1) { page--; render(); } });
+    $('btnNext').addEventListener('click', () => { page++; render(); });
+
+    // Navegación / acciones superiores (simuladas dentro de este prototipo).
+    $('btnNotifications').addEventListener('click', () => showToast('Sin alertas críticas pendientes'));
+    $('btnProfile').addEventListener('click', () => showToast('Sesión activa: Administrador'));
+    $('btnLogout').addEventListener('click', () => showToast('Sesión cerrada (simulación)'));
+    $('btnMobileMenu').addEventListener('click', () => {
+      const menu = $('mobileMenu');
+      menu.classList.toggle('hidden');
+      $('btnMobileMenu').setAttribute('aria-expanded', String(!menu.classList.contains('hidden')));
+    });
+    document.querySelectorAll('[data-nav]').forEach((a) => a.addEventListener('click', (event) => {
+      event.preventDefault();
+      if (a.dataset.nav !== 'Pedidos') showToast(`Sección: ${a.dataset.nav} (solo Pedidos está activo en este prototipo)`);
+      else showToast('Ya estás en Pedidos');
+      $('mobileMenu').classList.add('hidden');
+    }));
+    document.querySelectorAll('[data-footer]').forEach((a) => a.addEventListener('click', (event) => {
+      event.preventDefault();
+      showToast(`${a.dataset.footer} — LOGÍSTICA A&C`);
+    }));
+
+    /* ============================================================
+       INICIALIZACIÓN
+       ============================================================ */
+    initSelectors();
+    updatePeriodControls();
+    updatePeriodSummary();
+    render();
+    if (window.lucide) lucide.createIcons();
+  </script>
+</body>
+</html>
