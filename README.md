@@ -6,7 +6,7 @@ LOGÍSTICA A&C es una plataforma de gestión logística con una web empresarial 
 
 ## Estado actual
 
-Este monorepo incluye el esquema y la seguridad de Supabase, autenticación compartida, el módulo de pedidos empresarial y personal, la gestión de equipo y el Dashboard de Despacho. Las claves se guardan en archivos locales ignorados por Git; la app web usa el proyecto remoto configurado en `apps/web/.env.local`.
+Este monorepo incluye el esquema y la seguridad de Supabase, autenticación compartida, el módulo de pedidos empresarial y personal, la gestión de equipo y el Dashboard de Despacho. Las claves se guardan en archivos locales ignorados por Git; la app web usa el proyecto remoto configurado en `apps/web/.env.local`. La web empresarial está publicada en **https://logistica-ac.amplify.app** (AWS Amplify Gen 3, con auto-despliegue desde `main`).
 
 ## Estructura
 
@@ -39,11 +39,15 @@ La ruta `/panel` integra el **Dashboard de Despacho y Rutas** con datos reales d
 
 El mapa usa la ubicación real de los pedidos; el GPS en vivo de los domiciliarios aún no está habilitado. La sincronización del Dashboard es de solo lectura: no modifica estados ni asignaciones. Las dependencias nuevas de la web son `leaflet` y `@types/leaflet`.
 
+## Despliegue web (Amplify)
+
+La web está publicada con AWS Amplify Gen 3 en **https://logistica-ac.amplify.app** (producción) y **https://preview-4rqh--logistica-ac.amplify.app** (preview). La app `logistica-ac` (región `us-east-2`) está conectada a GitHub `main`: cada push a `main` despliega producción automáticamente. El build usa `apps/web/amplify.jsonc` y `@aws-amplifygen3/adapter-nextjs`; las variables `SUPABASE_SERVICE_ROLE_KEY` y `PUSH_WEBHOOK_SECRET` están guardadas como secretos de Amplify, y las `NEXT_PUBLIC_*` como variables públicas. El procedimiento, la verificación, el rollback y las notas de costos están en [`docs/despliegue-amplify.md`](docs/despliegue-amplify.md).
+
 ## Notificaciones push
 
 Los domiciliarios reciben una notificación **“Nuevo pedido asignado”** cuando se crea una asignación (`business_order_assignments`). La app registra su Expo Push Token en `public.push_tokens`; un trigger de Supabase (`push_assignment_webhook`, con `pg_net`) llama por HTTPS a la Edge Function `push-notify`, que valida el secreto `PUSH_WEBHOOK_SECRET` y envía el push por Expo Push. El Route Handler `/api/push/notify` de la web implementa la misma lógica para cuando se prefiera apuntar el webhook al sitio desplegado en Amplify.
 
-La entrega real se verificó con el recibo de Expo en `ok`, el webhook respondiendo `sent: 1` y la confirmación de que las notificaciones aparecieron en un teléfono Android real. Requiere un teléfono real con Google Play Services (el emulador AOSP sin Play no obtiene token). El montaje, la configuración de secretos, las pruebas y los límites están en [`docs/push-notificaciones.md`](docs/push-notificaciones.md).
+El webhook activo apunta a la Edge Function `push-notify` de Supabase (ya validada y desacoplada del hosting); el Route Handler `/api/push/notify` de Amplify quedó configurado con el mismo secreto y probado en producción como alternativa. La entrega real se verificó con el recibo de Expo en `ok`, el webhook respondiendo `sent: 1` y la confirmación de que las notificaciones aparecieron en un teléfono Android real. Requiere un teléfono real con Google Play Services (el emulador AOSP sin Play no obtiene token). El montaje, la configuración de secretos, las pruebas y los límites están en [`docs/push-notificaciones.md`](docs/push-notificaciones.md).
 
 ## Desarrollo
 

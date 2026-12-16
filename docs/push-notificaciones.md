@@ -1,6 +1,6 @@
 # Notificaciones push (Expo Push + webhook de Supabase)
 
-Estado: **flujo verificado y confirmado en teléfono real** el 2026-12-15 (asignación creada desde la web → webhook de Supabase → Edge Function → Expo Push → recibo `ok` de Expo → notificación visible en el dispositivo). El propietario confirmó que llegaron la prueba directa y la notificación “Nuevo pedido asignado · PUSH E2E”. El APK de prueba es [`apps/mobile/dist/LogisticaAC-0.1.0-preview.apk`](../apps/mobile/dist/LogisticaAC-0.1.0-preview.apk) (ignorado por Git, firmado con debug).
+Estado: **flujo verificado y confirmado en teléfono real** el 2026-12-15 (asignación creada desde la web → webhook de Supabase → Edge Function → Expo Push → recibo `ok` de Expo → notificación visible en el dispositivo). El propietario confirmó que llegaron la prueba directa y la notificación “Nuevo pedido asignado · PUSH E2E”. El APK de prueba es [`apps/mobile/dist/LogisticaAC-0.1.0-preview.apk`](../apps/mobile/dist/LogisticaAC-0.1.0-preview.apk) (ignorado por Git, firmado con debug). La web pública está desplegada en Amplify: https://logistica-ac.amplify.app (ver [`despliegue-amplify.md`](despliegue-amplify.md)).
 
 ## Arquitectura
 
@@ -19,8 +19,8 @@ Web /panel/pedidos ──asigna──▶ public.business_order_assignments (INSE
 
 - **Token del dispositivo**: la app móvil pide permiso, obtiene el Expo Push Token con el `projectId` de EAS y lo registra con la RPC `register_push_token`; al cerrar sesión lo elimina con `unregister_push_token`. Tabla: `public.push_tokens` (migración `202612140001_push_tokens.sql`). En Expo Go el registro puede no estar disponible; para push completo usa la APK instalada en un teléfono real con Google Play Services.
 - **Disparador**: la migración `202612150001_push_assignment_webhook.sql` instala `pg_net`, la tabla privada `app_private.push_webhook_config`, el trigger `push_assignment_webhook` (solo `INSERT` en asignaciones) y la función `app_private.notify_assignment_push()`. El trigger es **best-effort**: si el webhook falla o no está configurado, la asignación nunca se bloquea.
-- **Receptor de producción actual**: Edge Function `supabase/functions/push-notify/index.ts`, desplegada con `verify_jwt = false` (se protege con `x-push-secret`). Valida membresía/perfil activos, pedido vigente y tokens; envía a Expo Push en lotes de 100 y devuelve tickets.
-- **Receptor alterno**: Route Handler `apps/web/src/app/api/push/notify/route.ts` (misma lógica). Úsalo cuando el sitio esté desplegado en Amplify y prefieras que el webhook apunte allí.
+- **Receptor de producción (decisión actual)**: Edge Function `supabase/functions/push-notify/index.ts`, desplegada con `verify_jwt = false` (se protege con `x-push-secret`). Valida membresía/perfil activos, pedido vigente y tokens; envía a Expo Push en lotes de 100 y devuelve tickets. Se mantiene desacoplada del hosting web para que un redeploy o caída de Amplify no afecte a los push.
+- **Receptor alterno listo**: Route Handler `apps/web/src/app/api/push/notify/route.ts` (misma lógica), desplegado en Amplify con el mismo secreto. En producción responde 401 sin secreto y 200 con secreto; también se validó el acceso a datos con `service_role`. Para adoptarlo como receptor único, ver “Webhook apuntando a Amplify”.
 
 ## Configuración
 
@@ -28,11 +28,11 @@ Web /panel/pedidos ──asigna──▶ public.business_order_assignments (INSE
 
 `PUSH_WEBHOOK_SECRET` debe ser **el mismo** en:
 
-1. `apps/web/.env.local` (local) y en las variables de entorno del sitio en Amplify (si se usa el Route Handler).
+1. `apps/web/.env.local` (local) y en Amplify, en los entornos `production` y `preview` (guardado como **secreto** de Amplify).
 2. Secretos de Supabase Edge Functions: `npx supabase secrets set PUSH_WEBHOOK_SECRET=<secreto> --project-ref <ref>`.
 3. La fila de configuración del webhook (siguiente paso).
 
-Genera un valor aleatorio, por ejemplo `openssl rand -hex 32` o `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`. No lo guardes en Git; `.env.example` solo contiene un marcador.
+En Amplify, `PUSH_WEBHOOK_SECRET` y `SUPABASE_SERVICE_ROLE_KEY` se guardan como secretos (`aws amplifygen3 var set ... --secret`); `var list` los muestra como `******`. Los cambios de variables toman efecto en el siguiente despliegue. Genera un valor aleatorio, por ejemplo `openssl rand -hex 32` o `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`. No lo guardes en Git; `.env.example` solo contiene un marcador.
 
 ### 2. Webhook en base de datos
 
@@ -58,17 +58,17 @@ npx supabase secrets set PUSH_WEBHOOK_SECRET=<secreto> --project-ref <ref>
 
 `[functions.push-notify] verify_jwt = false` está versionado en `supabase/config.toml`. La función usa `SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY` (secretos por defecto de Edge Functions). Ver logs en el Dashboard de Supabase → Edge Functions → `push-notify`.
 
-### 4. Webhook apuntando a Amplify (opcional)
+### 4. Webhook apuntando a Amplify (alternativa)
 
-Cuando el sitio web esté desplegado con `PUSH_WEBHOOK_SECRET` configurado en Amplify, cambia la URL del webhook:
+La app `logistica-ac` está desplegada en Amplify (producción https://logistica-ac.amplify.app) y el Route Handler ya está configurado con el mismo `PUSH_WEBHOOK_SECRET`. Para que el webhook pase de la Edge Function a Amplify:
 
 ```sql
 update app_private.push_webhook_config
-   set url = 'https://<dominio-amplify>/api/push/notify', updated_at = now()
+   set url = 'https://logistica-ac.amplify.app/api/push/notify', updated_at = now()
  where id = 1;
 ```
 
-La Edge Function puede entonces eliminarse. El payload que envía el trigger tiene la forma estándar de Supabase Database Webhooks: `{type:"INSERT", table:"business_order_assignments", schema:"public", record:{...}, old_record:null}`.
+Tras el cambio, crea un pedido de prueba y asígnalo para verificar el push. Si Amplify pasa a ser el receptor único, la Edge Function puede eliminarse (`npx supabase functions delete push-notify --project-ref <ref>`); hoy se conserva como receptor principal. El payload que envía el trigger tiene la forma estándar de Supabase Database Webhooks: `{type:"INSERT", table:"business_order_assignments", schema:"public", record:{...}, old_record:null}`.
 
 ## Verificación y pruebas
 
