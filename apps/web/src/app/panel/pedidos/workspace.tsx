@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Database } from "@logistica-ac/shared";
 import { getSupabaseBrowserClient } from "@/lib/supabase";
 import SignOutButton from "../sign-out-button";
@@ -17,6 +17,21 @@ const eventLabels: Record<string, string> = { created: "Pedido creado", edited: 
 const reasonLabels: Record<Database["public"]["Enums"]["non_delivery_reason"], string> = { customer_unresponsive: "Cliente no responde", customer_absent: "Cliente ausente", wrong_address: "Dirección incorrecta", customer_rejected: "Cliente rechaza el pedido", product_issue: "Problemas con el producto", other: "Otro" };
 const unassignmentReasons: Record<string, string> = { reassigned: "Reasignación administrativa", courier_deactivated: "Desactivación del domiciliario" };
 const reassignmentOrder: Record<string, number> = { unassigned: 0, assigned: 1, reassigned: 2 };
+
+// Utilidades de fecha y opciones de filtro (resumen de pedidos).
+const pad2 = (n: number) => String(n).padStart(2, "0");
+const localYMD = (d: Date) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+const orderLocalDate = (order: Order) => localYMD(new Date(order.created_at));
+const monthNames = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
+type PeriodMode = "all" | "today" | "7days" | "day" | "month" | "year";
+const periodModes: { id: PeriodMode; label: string }[] = [
+  { id: "all", label: "Todos" },
+  { id: "today", label: "Hoy" },
+  { id: "7days", label: "Últimos 7 días" },
+  { id: "day", label: "Por Día" },
+  { id: "month", label: "Por Mes" },
+  { id: "year", label: "Por Año" },
+];
 
 function compareHistoryEvents(a: Event, b: Event): number {
   const byTime = a.created_at.localeCompare(b.created_at);
@@ -96,6 +111,13 @@ function OrdersPanel({ db, companyId, companyName }: { db: NonNullable<ReturnTyp
   const [eventsLoading, setEventsLoading] = useState(false);
   const [eventsError, setEventsError] = useState("");
   const [assignmentError, setAssignmentError] = useState("");
+  const [assignments, setAssignments] = useState<{ order_id: string; courier_membership_id: string }[]>([]);
+  const [periodMode, setPeriodMode] = useState<PeriodMode>("all");
+  const [dayValue, setDayValue] = useState("");
+  const [monthValue, setMonthValue] = useState("");
+  const [yearValue, setYearValue] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [search, setSearch] = useState("");
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -111,6 +133,9 @@ function OrdersPanel({ db, companyId, companyName }: { db: NonNullable<ReturnTyp
     if (profilesError) { setLoadError(`No se pudieron cargar los perfiles de domiciliarios: ${profilesError.message}`); setCouriers([]); setLoading(false); return; }
     const names = new Map((profiles ?? []).map((p) => [p.id, p.display_name]));
     setCouriers(active.map((m) => ({ id: m.id, name: courierDisplayName(names.get(m.user_id), m.id) })));
+    const { data: activeAssignments, error: assignmentsError } = await db.from("business_order_assignments").select("order_id,courier_membership_id").eq("company_id", companyId).is("ended_at", null);
+    if (assignmentsError) { setLoadError(`No se pudieron cargar las asignaciones: ${assignmentsError.message}`); setAssignments([]); setLoading(false); return; }
+    setAssignments(activeAssignments ?? []);
     setLoading(false);
   }, [companyId, db]);
 
@@ -130,6 +155,64 @@ function OrdersPanel({ db, companyId, companyName }: { db: NonNullable<ReturnTyp
     };
   }, [refresh]);
   const current = orders.find((order) => order.id === selected) ?? null;
+
+  // Filtrado por periodo, estado y búsqueda (sobre los pedidos reales).
+  const filteredOrders = useMemo(() => {
+    const today = localYMD(new Date());
+    return orders.filter((order) => {
+      const ymd = orderLocalDate(order);
+      const [year, month] = ymd.split("-");
+      if (periodMode === "today" && ymd !== today) return false;
+      if (periodMode === "7days") {
+        const since = new Date();
+        since.setDate(since.getDate() - 6);
+        const from = localYMD(since);
+        if (ymd < from || ymd > today) return false;
+      }
+      if (periodMode === "day" && dayValue && ymd !== dayValue) return false;
+      if (periodMode === "month") {
+        if (monthValue && month !== monthValue) return false;
+        if (yearValue && year !== yearValue) return false;
+      }
+      if (periodMode === "year" && yearValue && year !== yearValue) return false;
+      if (statusFilter !== "all" && order.status !== statusFilter) return false;
+      if (search.trim()) {
+        const q = search.trim().toLowerCase();
+        const code = `#${order.id.slice(0, 8).toUpperCase()}`;
+        const hay = `${code} ${order.id} ${order.customer_name} ${order.address} ${order.city ?? ""} ${order.neighborhood ?? ""}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [orders, periodMode, dayValue, monthValue, yearValue, statusFilter, search]);
+
+  const kpis = useMemo(() => {
+    const courierByOrder = new Map(assignments.map((a) => [a.order_id, a.courier_membership_id]));
+    const active = filteredOrders.filter((o) => ["pending", "picked_up", "in_transit"].includes(o.status)).length;
+    const delivered = filteredOrders.filter((o) => o.status === "delivered").length;
+    const riders = new Set(filteredOrders.filter((o) => o.status === "in_transit").map((o) => courierByOrder.get(o.id)).filter((id): id is string => Boolean(id))).size;
+    const issues = filteredOrders.filter((o) => o.status === "not_delivered").length;
+    return { active, delivered, riders, issues, rate: filteredOrders.length ? Math.round((delivered / filteredOrders.length) * 100) : 0 };
+  }, [filteredOrders, assignments]);
+
+  const availableYears = useMemo(() => {
+    const years = new Set<string>();
+    orders.forEach((order) => years.add(orderLocalDate(order).slice(0, 4)));
+    years.add(String(new Date().getFullYear()));
+    return Array.from(years).sort((a, b) => Number(b) - Number(a));
+  }, [orders]);
+
+  const periodSummary = useMemo(() => {
+    switch (periodMode) {
+      case "today": return `Hoy · ${localYMD(new Date())}`;
+      case "7days": { const since = new Date(); since.setDate(since.getDate() - 6); return `Últimos 7 días · ${localYMD(since)} al ${localYMD(new Date())}`; }
+      case "day": return dayValue ? `Día · ${dayValue}` : "Selecciona un día";
+      case "month": return `Mes · ${monthValue ? monthNames[Number(monthValue) - 1] : "Todos"} ${yearValue || ""}`.trim();
+      case "year": return `Año · ${yearValue || "Todos"}`;
+      default: return "Mostrando todos los pedidos";
+    }
+  }, [periodMode, dayValue, monthValue, yearValue]);
+
   useEffect(() => {
     if (!selected || current?.status !== "pending") return;
     let cancelled = false;
@@ -253,10 +336,37 @@ function OrdersPanel({ db, companyId, companyName }: { db: NonNullable<ReturnTyp
   }
 
   return <main className="orders-shell">
-    <header className="orders-header"><Link href="/panel" className="orders-brand"><span className="orders-mark">A&amp;C</span><span><b>LOGÍSTICA A&amp;C</b><small>CONEXIÓN EXACTA, ENTREGA PERFECTA.</small></span></Link><div><span className="company-name">{companyName}</span><Link className="management-nav" href="/panel/gestion">Equipo</Link><SignOutButton /></div></header>
+    <header className="orders-header"><Link href="/panel" className="orders-brand"><span className="orders-mark">A&amp;C</span><span><b>LOGÍSTICA A&amp;C</b><small>CONEXIÓN EXACTA, ENTREGA PERFECTA.</small></span></Link><nav className="orders-nav" aria-label="Navegación principal"><Link href="/panel" className="orders-nav-link">Dashboard</Link><Link href="/panel/pedidos" className="orders-nav-link is-active" aria-current="page">Pedidos</Link><Link href="/panel/gestion" className="orders-nav-link">Equipo &amp; Gestión</Link><Link href="/panel/clientes" className="orders-nav-link">Clientes</Link><Link href="/panel/reportes" className="orders-nav-link">Reportes</Link></nav><div className="orders-header-right"><span className="company-name">{companyName}</span><SignOutButton /></div></header>
     <div className="orders-content"><div className="orders-title"><div><p className="eyebrow">GESTIÓN EMPRESARIAL</p><h1>Pedidos</h1><p className="muted">Crea pedidos, asigna domiciliarios y revisa sus movimientos.</p></div><button className="button" onClick={() => { setSelected(null); setEditing(false); setForm(empty); }}>+ Crear pedido</button></div>
       {message && <p className="orders-message" role="status">{message}</p>}{loadError && <p className="orders-message" role="alert">{loadError}</p>}
-      <div className="orders-grid"><section className="orders-list"><h2>Pedidos de la empresa</h2>{loading ? <p className="muted" role="status">Cargando pedidos…</p> : !loadError && orders.length === 0 && <p className="muted">Aún no hay pedidos.</p>}{orders.map((order) => <button key={order.id} className={`order-row ${selected === order.id ? "active" : ""}`} onClick={() => { setSelected(order.id); setEditing(false); setForm(empty); }}><span><b>{order.customer_name}</b><small>{order.address} · {order.city}</small></span><span className={`state-pill state-${order.status}`}>{states[order.status]}</span></button>)}</section>
+
+      {/* Resumen (KPIs) y filtros: se recalculan con los pedidos reales. */}
+      <section className="orders-kpis" aria-label="Resumen de pedidos">
+        <div className="orders-kpi"><span className="orders-kpi-label">Pedidos Activos</span><strong>{kpis.active}</strong><small>Pendientes y en camino</small></div>
+        <div className="orders-kpi"><span className="orders-kpi-label">Entregas Completadas</span><strong>{kpis.delivered}</strong><small>{kpis.rate}% de éxito en el filtro</small></div>
+        <div className="orders-kpi"><span className="orders-kpi-label">Domiciliarios en Ruta</span><strong>{kpis.riders}</strong><small>Con envíos en camino</small></div>
+        <div className="orders-kpi"><span className="orders-kpi-label">Incidencias / Novedades</span><strong>{kpis.issues}</strong><small>Atención inmediata</small></div>
+      </section>
+
+      <section className="orders-filters" aria-label="Filtros de pedidos">
+        <div className="orders-filter-row">
+          <div className="orders-period-btns">
+            {periodModes.map((mode) => (
+              <button key={mode.id} type="button" className={`orders-period-btn${periodMode === mode.id ? " is-active" : ""}`} onClick={() => setPeriodMode(mode.id)}>{mode.label}</button>
+            ))}
+          </div>
+          <span className="orders-filter-summary">{periodSummary}</span>
+        </div>
+        <div className="orders-filter-grid">
+          <label>Día<input type="date" value={dayValue} disabled={periodMode !== "day"} onChange={(e) => setDayValue(e.target.value)} /></label>
+          <label>Mes<select value={monthValue} disabled={periodMode !== "month"} onChange={(e) => setMonthValue(e.target.value)}><option value="">Todos los meses</option>{monthNames.map((name, index) => <option key={name} value={String(index + 1)}>{name}</option>)}</select></label>
+          <label>Año<select value={yearValue} disabled={periodMode !== "month" && periodMode !== "year"} onChange={(e) => setYearValue(e.target.value)}><option value="">Todos los años</option>{availableYears.map((year) => <option key={year} value={year}>{year}</option>)}</select></label>
+          <label>Estado<select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}><option value="all">Todos los estados</option>{Object.entries(states).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+          <label>Buscar<input type="search" placeholder="ID, cliente, domiciliario o dirección…" value={search} onChange={(e) => setSearch(e.target.value)} /></label>
+        </div>
+      </section>
+
+      <div className="orders-grid"><section className="orders-list"><h2>Pedidos de la empresa</h2>{loading ? <p className="muted" role="status">Cargando pedidos…</p> : !loadError && filteredOrders.length === 0 && <p className="muted">{orders.length === 0 ? "Aún no hay pedidos." : "Ningún pedido coincide con los filtros."}</p>}{filteredOrders.map((order) => <button key={order.id} className={`order-row ${selected === order.id ? "active" : ""}`} onClick={() => { setSelected(order.id); setEditing(false); setForm(empty); }}><span><b>{order.customer_name}</b><small>{order.address} · {order.city}</small></span><span className={`state-pill state-${order.status}`}>{states[order.status]}</span></button>)}</section>
       <section className="order-detail">
         {(selected === null || editing) ? <><h2>{editing ? "Editar pedido abierto" : "Nuevo pedido"}</h2><p className="muted">Los campos con * son obligatorios. Los cambios se guardan con el registro de auditoría del servidor.</p><div className="order-form">
           <label>Nombre del cliente *<input value={form.customer_name} onChange={(e) => setForm({ ...form, customer_name: e.target.value })} /></label><label>Teléfono *<input value={form.customer_phone} onChange={(e) => setForm({ ...form, customer_phone: e.target.value })} /></label><label>Dirección *<input value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} /></label><label>Barrio<input value={form.neighborhood} onChange={(e) => setForm({ ...form, neighborhood: e.target.value })} /></label><label>Ciudad *<input value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} /></label><label>Valor a cobrar<input type="number" min="0" step="0.01" value={form.amount_to_collect} onChange={(e) => setForm({ ...form, amount_to_collect: e.target.value })} /></label><label>Modalidad de pago<select value={form.payment_method} onChange={(e) => { const method = e.target.value as Form["payment_method"]; setForm({ ...form, payment_method: method, payment_status: method === "not_applicable" ? "not_applicable" : form.payment_status === "not_applicable" ? "pending" : form.payment_status }); }}><option value="not_applicable">No aplica</option><option value="cash">Efectivo</option><option value="transfer">Transferencia</option><option value="card">Tarjeta</option><option value="other">Otro</option></select></label><label>Estado de pago<select value={form.payment_status} onChange={(e) => setForm({ ...form, payment_status: e.target.value as Form["payment_status"] })}>{form.payment_method === "not_applicable" ? <option value="not_applicable">No aplica</option> : <><option value="pending">Pendiente</option><option value="paid">Pagado</option><option value="not_paid">No pagado</option><option value="partially_paid">Parcial</option></>}</select></label><label className="wide">Descripción del pedido *<textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></label><label className="wide">Indicaciones de entrega<textarea value={form.delivery_instructions} onChange={(e) => setForm({ ...form, delivery_instructions: e.target.value })} /></label></div><button className="button" disabled={busy} onClick={() => void saveOrder()}>{busy ? "Guardando…" : editing ? "Guardar cambios" : "Crear pedido"}</button>{editing && <button className="button ghost" onClick={() => { setEditing(false); setForm(empty); }}>Volver</button>}</> : current ? <><div className="detail-heading"><div><p className="eyebrow">DETALLE DEL PEDIDO</p><h2>{current.customer_name}</h2></div><span className={`state-pill state-${current.status}`}>{states[current.status]}</span></div><div className="detail-fields"><p><b>Teléfono</b>{current.customer_phone}</p><p><b>Dirección</b>{current.address}{current.neighborhood ? `, ${current.neighborhood}` : ""}, {current.city}</p><p><b>Descripción</b>{current.description}</p><p><b>Indicaciones</b>{current.delivery_instructions || "Sin indicaciones"}</p><p><b>Pago</b>{current.payment_method} · {current.payment_status} · ${Number(current.amount_to_collect).toLocaleString("es-CO")}</p>{current.status === "not_delivered" && <p><b>Motivo de no entrega</b>{eventsLoading ? "Cargando historial…" : eventsError ? "No se pudo confirmar el motivo." : nonDeliveryEvent?.reason ? reasonLabels[nonDeliveryEvent.reason] : "No hay un motivo registrado."}{nonDeliveryEvent?.note ? " · " + nonDeliveryEvent.note : ""}</p>}<p><b>{current.status === "delivered" || current.status === "not_delivered" ? "Domiciliario responsable" : "Domiciliario asignado"}</b>{currentCourier ? currentCourier.name : assignmentError ? "No se pudo confirmar la trazabilidad." : current.status === "delivered" || current.status === "not_delivered" ? "No hay domiciliario registrado." : "Sin asignar"}</p></div>
@@ -267,4 +377,3 @@ function OrdersPanel({ db, companyId, companyName }: { db: NonNullable<ReturnTyp
     </div>
   </main>;
 }
-

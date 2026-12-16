@@ -611,6 +611,8 @@ export default function ManagementWorkspace() {
             <Link href="/panel" className="g-nav-link">Inicio</Link>
             <Link href="/panel/pedidos" className="g-nav-link">Pedidos</Link>
             <Link href="/panel/gestion" className="g-nav-link g-active" aria-current="page">Equipo &amp; Gestión</Link>
+            <Link href="/panel/clientes" className="g-nav-link">Clientes</Link>
+            <Link href="/panel/reportes" className="g-nav-link">Reportes</Link>
           </nav>
 
           <div className="g-actions">
@@ -757,6 +759,8 @@ export default function ManagementWorkspace() {
               <Link href="/panel/gestion" className="g-mobile-link g-active" aria-current="page" onClick={() => setOpenMenu(null)}>
                 Equipo &amp; Gestión
               </Link>
+              <Link href="/panel/clientes" className="g-mobile-link" onClick={() => setOpenMenu(null)}>Clientes</Link>
+              <Link href="/panel/reportes" className="g-mobile-link" onClick={() => setOpenMenu(null)}>Reportes</Link>
             </nav>
             <div className="g-mobile-user">
               Sesión iniciada como <strong>{actorName}</strong> · {companyName}
