@@ -49,6 +49,10 @@ Los domiciliarios reciben una notificación **“Nuevo pedido asignado”** cuan
 
 El webhook activo apunta a la Edge Function `push-notify` de Supabase (ya validada y desacoplada del hosting); el Route Handler `/api/push/notify` de Amplify quedó configurado con el mismo secreto y probado en producción como alternativa. La entrega real se verificó con el recibo de Expo en `ok`, el webhook respondiendo `sent: 1` y la confirmación de que las notificaciones aparecieron en un teléfono Android real. Requiere un teléfono real con Google Play Services (el emulador AOSP sin Play no obtiene token). El montaje, la configuración de secretos, las pruebas y los límites están en [`docs/push-notificaciones.md`](docs/push-notificaciones.md).
 
+## APK Android
+
+La APK preview para teléfonos reales está en `apps/mobile/dist/LogisticaAC-0.1.0-preview-universal.apk` (**44 MB**, `arm64-v8a` + `x86_64`, firma debug, ignorada por Git). La primera build solo incluía `x86_64` (para el emulador) y por eso los teléfonos ARM la rechazaban como “archivo no compatible”; la universal corrige eso. Instalación, verificación de ABIs, hash y notas de compilación en [`docs/apk-android.md`](docs/apk-android.md).
+
 ## Desarrollo
 
 Consulta [`docs/inicio-aplicaciones.md`](docs/inicio-aplicaciones.md) para dependencias, pantallas y comandos. El alta de empresas e invitación de domiciliarios necesita un backend seguro todavía pendiente.

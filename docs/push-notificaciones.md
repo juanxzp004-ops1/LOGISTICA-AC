@@ -1,6 +1,6 @@
 # Notificaciones push (Expo Push + webhook de Supabase)
 
-Estado: **flujo verificado y confirmado en teléfono real** el 2026-12-15 (asignación creada desde la web → webhook de Supabase → Edge Function → Expo Push → recibo `ok` de Expo → notificación visible en el dispositivo). El propietario confirmó que llegaron la prueba directa y la notificación “Nuevo pedido asignado · PUSH E2E”. El APK de prueba es [`apps/mobile/dist/LogisticaAC-0.1.0-preview.apk`](../apps/mobile/dist/LogisticaAC-0.1.0-preview.apk) (ignorado por Git, firmado con debug). La web pública está desplegada en Amplify: https://logistica-ac.amplify.app (ver [`despliegue-amplify.md`](despliegue-amplify.md)).
+Estado: **flujo verificado y confirmado en teléfono real** el 2026-12-15 (asignación creada desde la web → webhook de Supabase → Edge Function → Expo Push → recibo `ok` de Expo → notificación visible en el dispositivo). El propietario confirmó que llegaron la prueba directa y la notificación “Nuevo pedido asignado · PUSH E2E”. El APK para teléfonos reales es [`apps/mobile/dist/LogisticaAC-0.1.0-preview-universal.apk`](../apps/mobile/dist/LogisticaAC-0.1.0-preview-universal.apk) (arm64-v8a + x86_64; ignorado por Git, firmado con debug; ver [`apk-android.md`](apk-android.md)). La web pública está desplegada en Amplify: https://logistica-ac.amplify.app (ver [`despliegue-amplify.md`](despliegue-amplify.md)).
 
 ## Arquitectura
 
