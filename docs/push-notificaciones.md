@@ -1,6 +1,6 @@
 # Notificaciones push (Expo Push + webhook de Supabase)
 
-Estado: **flujo verificado** de extremo a extremo el 2026-12-15 (asignación creada desde la web → webhook de Supabase → Edge Function → Expo Push → recibo `ok` de Expo en un dispositivo real). El APK de prueba es [`apps/mobile/dist/LogisticaAC-0.1.0-preview.apk`](../apps/mobile/dist/LogisticaAC-0.1.0-preview.apk) (ignorado por Git, firmado con debug).
+Estado: **flujo verificado y confirmado en teléfono real** el 2026-12-15 (asignación creada desde la web → webhook de Supabase → Edge Function → Expo Push → recibo `ok` de Expo → notificación visible en el dispositivo). El propietario confirmó que llegaron la prueba directa y la notificación “Nuevo pedido asignado · PUSH E2E”. El APK de prueba es [`apps/mobile/dist/LogisticaAC-0.1.0-preview.apk`](../apps/mobile/dist/LogisticaAC-0.1.0-preview.apk) (ignorado por Git, firmado con debug).
 
 ## Arquitectura
 
@@ -94,6 +94,8 @@ La Edge Function puede entonces eliminarse. El payload que envía el trigger tie
 
    Debe devolver `"status":"ok"`; si devuelve `DeviceNotRegistered`, el token quedó obsoleto (reinstala/abre la app y vuelve a iniciar sesión para registrar uno nuevo).
 5. La notificación esperada es **“Nuevo pedido asignado”** con el cliente, dirección, barrio y ciudad del pedido.
+
+En la corrida de verificación del 2026-12-15 (pedido temporal “PUSH E2E”, luego eliminado) el webhook respondió `200` con `sent: 1`, `ticketErrors: 0` y ticket `ok`; los recibos de Expo de la prueba directa y de la asignación devolvieron `status: "ok"`, y ambas notificaciones se vieron en el teléfono real.
 
 Pruebas de autorización útiles (sin enviar push):
 

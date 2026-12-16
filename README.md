@@ -43,7 +43,7 @@ El mapa usa la ubicación real de los pedidos; el GPS en vivo de los domiciliari
 
 Los domiciliarios reciben una notificación **“Nuevo pedido asignado”** cuando se crea una asignación (`business_order_assignments`). La app registra su Expo Push Token en `public.push_tokens`; un trigger de Supabase (`push_assignment_webhook`, con `pg_net`) llama por HTTPS a la Edge Function `push-notify`, que valida el secreto `PUSH_WEBHOOK_SECRET` y envía el push por Expo Push. El Route Handler `/api/push/notify` de la web implementa la misma lógica para cuando se prefiera apuntar el webhook al sitio desplegado en Amplify.
 
-La entrega real se verificó con el recibo de Expo en `ok` y el webhook respondiendo `sent: 1`. Requiere un teléfono Android real con Google Play Services (el emulador AOSP sin Play no obtiene token). El montaje, la configuración de secretos, las pruebas y los límites están en [`docs/push-notificaciones.md`](docs/push-notificaciones.md).
+La entrega real se verificó con el recibo de Expo en `ok`, el webhook respondiendo `sent: 1` y la confirmación de que las notificaciones aparecieron en un teléfono Android real. Requiere un teléfono real con Google Play Services (el emulador AOSP sin Play no obtiene token). El montaje, la configuración de secretos, las pruebas y los límites están en [`docs/push-notificaciones.md`](docs/push-notificaciones.md).
 
 ## Desarrollo
 
