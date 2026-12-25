@@ -32,6 +32,7 @@ export default function ComingSoon({
           <Link href="/panel/gestion" className="orders-nav-link">Equipo &amp; Gestión</Link>
           <Link href="/panel/clientes" className={`orders-nav-link${active === "clientes" ? " is-active" : ""}`} aria-current={active === "clientes" ? "page" : undefined}>Clientes</Link>
           <Link href="/panel/reportes" className={`orders-nav-link${active === "reportes" ? " is-active" : ""}`} aria-current={active === "reportes" ? "page" : undefined}>Reportes</Link>
+          <Link href="/panel/operador" className="orders-nav-link">Operador</Link>
         </nav>
 
         <div className="orders-header-right">

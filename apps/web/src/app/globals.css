@@ -165,3 +165,15 @@ button, input { font: inherit; }
   .orders-kpis { grid-template-columns: 1fr; }
   .orders-filter-grid { grid-template-columns: 1fr; }
 }
+
+/* ---- Módulo de Operador (alta de empresas) ---- */
+.operator-card { margin-bottom: 18px; padding: 22px; border: 1px solid var(--line); border-radius: 14px; background: #fff; box-shadow: 0 10px 30px #142d4608; }
+.operator-card h2 { margin: 0 0 12px; color: var(--navy); font-size: 18px; }
+.operator-card .order-form { max-width: 640px; }
+.operator-password { margin-top: 14px; padding: 14px; border: 1px dashed var(--orange); border-radius: 10px; background: #fff4ec; color: #9b4310; line-height: 1.7; }
+.operator-password code { padding: 2px 6px; border-radius: 6px; background: #ffe7d6; font-family: ui-monospace, Consolas, monospace; word-break: break-all; }
+.operator-list { padding: 0; margin: 0; list-style: none; }
+.operator-row { display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
+.operator-row b, .operator-row small { display: block; }
+.operator-row b { color: var(--navy); overflow-wrap: anywhere; }
+.operator-row small { margin-top: 4px; color: var(--muted); font-size: 12px; }

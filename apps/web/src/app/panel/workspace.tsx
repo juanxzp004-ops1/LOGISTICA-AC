@@ -1862,6 +1862,7 @@ export default function DashboardWorkspace({ companyId, companyName, actorName, 
             <Link href="/panel/gestion" className="d-nav-link">Equipo &amp; Gestión</Link>
             <Link href="/panel/clientes" className="d-nav-link">Clientes</Link>
             <Link href="/panel/reportes" className="d-nav-link">Reportes</Link>
+            <Link href="/panel/operador" className="d-nav-link">Operador</Link>
           </nav>
 
           <div className="d-header-actions">
@@ -1994,6 +1995,7 @@ export default function DashboardWorkspace({ companyId, companyName, actorName, 
               <Link href="/panel/gestion" className="d-mobile-link" onClick={() => setOpenMenu(null)}>Equipo &amp; Gestión</Link>
               <Link href="/panel/clientes" className="d-mobile-link" onClick={() => setOpenMenu(null)}>Clientes</Link>
               <Link href="/panel/reportes" className="d-mobile-link" onClick={() => setOpenMenu(null)}>Reportes</Link>
+              <Link href="/panel/operador" className="d-mobile-link" onClick={() => setOpenMenu(null)}>Operador</Link>
             </nav>
             <p className="d-mobile-session">
               Sesión de <strong>{actor.displayName}</strong> · {companyDisplayName}
