@@ -166,6 +166,9 @@ button, input { font: inherit; }
   .orders-filter-grid { grid-template-columns: 1fr; }
 }
 
+.forgot-link { display: block; width: 100%; margin-top: 12px; padding: 0; border: 0; background: none; color: var(--orange); font-size: 13px; font-weight: 700; text-align: center; cursor: pointer; }
+.forgot-link:hover { text-decoration: underline; }
+
 /* ---- Módulo de Operador (alta de empresas) ---- */
 .operator-card { margin-bottom: 18px; padding: 22px; border: 1px solid var(--line); border-radius: 14px; background: #fff; box-shadow: 0 10px 30px #142d4608; }
 .operator-card h2 { margin: 0 0 12px; color: var(--navy); font-size: 18px; }

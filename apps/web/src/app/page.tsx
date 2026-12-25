@@ -187,6 +187,21 @@ export default function HomePage() {
     setPassword("");
   }
 
+  async function forgotPassword() {
+    if (!supabase) return;
+    const target = email.trim();
+    if (!/^\S+@\S+\.\S+$/.test(target)) {
+      setMessage("Escribe tu correo electrónico para enviarte el enlace de recuperación.");
+      return;
+    }
+    setBusy(true);
+    setMessage("");
+    const { error } = await supabase.auth.resetPasswordForEmail(target, { redirectTo: window.location.origin });
+    if (error) setMessage(error.message);
+    else setMessage("Te enviamos un enlace para restablecer tu contraseña. Revisa tu correo.");
+    setBusy(false);
+  }
+
   async function completeInvitation(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!supabase) return;
@@ -271,6 +286,7 @@ export default function HomePage() {
               <input id="password" type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} />
               <button className="button" type="submit" disabled={busy}>{busy ? "Verificando…" : "Entrar a la plataforma"}</button>
             </form>
+            <button type="button" className="forgot-link" onClick={() => void forgotPassword()} disabled={busy}>¿Olvidaste tu contraseña?</button>
             {message && <p className="message" role="status">{message}</p>}
             {!supabase && <p className="setup-note">Para conectar este formulario a Supabase, configura la URL y la clave pública del proyecto. No se guardan claves dentro del código.</p>}
           </div>
