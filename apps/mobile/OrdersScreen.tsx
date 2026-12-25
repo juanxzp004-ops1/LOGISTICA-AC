@@ -27,7 +27,7 @@ import { useCurrentLocation } from "./useLocation";
 import { notifyNewOrder, registerPushToken } from "./notifications";
 
 type Order = Database["public"]["Tables"]["business_orders"]["Row"] | Database["public"]["Tables"]["personal_orders"]["Row"];
-type Profile = { name: string; experience: "courier_mobile" | "personal_mobile"; userId: string; membershipId?: string; companyName?: string };
+type Profile = { name: string; experience: "courier_mobile" | "personal_mobile"; userId: string; membershipId?: string; companyName?: string; companyId?: string };
 type Form = {
   customer_name: string;
   customer_phone: string;
@@ -97,8 +97,9 @@ export default function OrdersScreen({ client, profile, onSignOut }: Props) {
     if (!silent) setLoading(true);
     setLoadError("");
     try {
-      const table = personal ? "personal_orders" : "business_orders";
-      const { data, error } = await client.from(table).select("*").order("created_at", { ascending: false });
+      const { data, error } = personal
+        ? await client.from("personal_orders").select("*").order("created_at", { ascending: false })
+        : await client.from("business_orders").select("*").eq("company_id", profile.companyId!).order("created_at", { ascending: false });
       if (error) {
         setLoadError(personal
           ? `No se pudieron cargar tus pedidos: ${error.message}`
@@ -113,7 +114,7 @@ export default function OrdersScreen({ client, profile, onSignOut }: Props) {
     } finally {
       if (!silent) setLoading(false);
     }
-  }, [client, personal]);
+  }, [client, personal, profile.companyId]);
 
   useEffect(() => { void refresh(); }, [refresh]);
 

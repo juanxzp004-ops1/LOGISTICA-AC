@@ -10,7 +10,7 @@ import OrdersScreen from "./OrdersScreen";
 import { unregisterCurrentPushToken } from "./notifications";
 
 type UserExperience = "courier_mobile" | "personal_mobile";
-type AuthenticatedUser = { name: string; experience: UserExperience; userId: string; membershipId?: string; companyName?: string };
+type AuthenticatedUser = { name: string; experience: UserExperience; userId: string; membershipId?: string; companyName?: string; companyId?: string };
 type ErrorDetails = { name?: unknown; message?: unknown; status?: unknown; code?: unknown };
 
 function errorDetails(error: unknown): ErrorDetails {
@@ -184,7 +184,7 @@ export default function App() {
       setPendingUserId(userId);
       return;
     }
-    setUser({ name: profile.display_name, experience, userId, membershipId: membership?.id, companyName });
+    setUser({ name: profile.display_name, experience, userId, membershipId: membership?.id, companyName, companyId: membership?.company_id });
   }
 
   async function signIn() {
