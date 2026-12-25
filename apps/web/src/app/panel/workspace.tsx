@@ -977,7 +977,7 @@ export default function DashboardWorkspace({ companyId, companyName, actorName, 
   }, [activeCouriers, visibleActiveOrders, assignmentByOrder, filterCity, filterStatus]);
 
   const geoVisibleOrders = useMemo(
-    () => visibleActiveOrders.filter(hasCoords),
+    () => visibleActiveOrders.filter((order) => order.status !== "pending").filter(hasCoords),
     [visibleActiveOrders],
   );
   geoVisibleOrdersRef.current = geoVisibleOrders;

@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
@@ -16,7 +16,7 @@ type Props = {
   loadError: string;
   onRefresh: () => void;
   onOpenOrder: (order: Order) => void;
-  onGoToOrders: () => void;
+  onChangeStatus: (order: Order, status: "picked_up" | "in_transit" | "delivered") => void;
 };
 
 const dk = {
@@ -42,18 +42,28 @@ function statusColor(status: string) {
   return dk.cyan;
 }
 
+function focusStatusLabel(status: string) {
+  if (status === "pending") return "Pendiente de recoger";
+  return (statusLabels as Record<string, string>)[status] ?? status;
+}
+
 function initials(name: string) {
   const parts = name.trim().split(/\s+/).filter(Boolean);
   return (parts.length > 1 ? parts[0][0] + parts[parts.length - 1][0] : parts[0]?.slice(0, 2) ?? "AC").toUpperCase();
 }
 
-export default function HomeDashboard({ profile, orders, loading, loadError, onRefresh, onOpenOrder, onGoToOrders }: Props) {
+export default function HomeDashboard({ profile, orders, loading, loadError, onRefresh, onOpenOrder, onChangeStatus }: Props) {
   const { coords, status: locStatus } = useCurrentLocation();
+  const [activeDeliveryId, setActiveDeliveryId] = useState<string | null>(null);
 
   const pending = orders.filter((o) => o.status === "pending");
   const activeOrders = orders.filter((o) => o.status === "picked_up" || o.status === "in_transit");
   const delivered = orders.filter((o) => o.status === "delivered");
-  const focus = pending[0] ?? activeOrders[0] ?? null;
+  const inProgress = orders.find((o) => o.status === "in_transit") ?? orders.find((o) => o.status === "picked_up");
+  const activeDelivery = activeDeliveryId
+    ? (orders.find((o) => o.id === activeDeliveryId && (o.status === "picked_up" || o.status === "in_transit")) ?? null)
+    : null;
+  const focus = activeDelivery ?? inProgress ?? pending[0] ?? null;
 
   const today = new Date().toDateString();
   const deliveredToday = delivered.filter((o) => new Date(o.updated_at).toDateString() === today).length;
@@ -72,10 +82,24 @@ export default function HomeDashboard({ profile, orders, loading, loadError, onR
   }, [delivered]);
   const weekMax = Math.max(1, ...week.map((d) => d.count));
 
-  const routable = orders.filter((o) => !["delivered", "not_delivered", "cancelled"].includes(o.status));
+  const routable = orders.filter((o) => o.status === "picked_up" || o.status === "in_transit");
   const route = optimizeRoute(routable, coords);
   const routeDistance = route.reduce((sum, r) => sum + r.distanceMeters, 0);
   const routeStops = route.map((r) => ({ sequence: r.sequence, latitude: r.order.latitude, longitude: r.order.longitude }));
+
+  function handlePrimaryAction() {
+    if (!focus) return;
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    if (focus.status === "pending") {
+      setActiveDeliveryId(focus.id);
+      onChangeStatus(focus, "picked_up");
+    } else if (focus.status === "picked_up") {
+      onChangeStatus(focus, "in_transit");
+    } else if (focus.status === "in_transit") {
+      setActiveDeliveryId(null);
+      onChangeStatus(focus, "delivered");
+    }
+  }
 
   function call(phone: string) { void Linking.openURL(`tel:${phone.replace(/\s+/g, "")}`); }
   function waze(address: string) { void Linking.openURL(`https://waze.com/ul?q=${encodeURIComponent(address)}&navigate=yes`); }
@@ -99,21 +123,12 @@ export default function HomeDashboard({ profile, orders, loading, loadError, onR
           <View style={styles.liveChip}><View style={styles.liveDot} /><Text style={styles.liveText}>EN RUTA</Text></View>
           <View style={styles.gpsChip}><Text style={styles.gpsChipText}>{locStatus === "granted" ? "GPS ACTIVO" : "GPS"}</Text></View>
         </View>
-        <View style={styles.mapBottom}>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.mapLabel}>PRÓXIMA ENTREGA</Text>
-            <Text style={styles.mapAddress} numberOfLines={1}>{focus ? focus.address : "Sin pedido asignado"}</Text>
-          </View>
-          <Pressable style={styles.mapAction} onPress={() => { void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); focus ? onOpenOrder(focus) : onGoToOrders(); }}>
-            <Text style={styles.mapActionText}>{focus ? "Ver ruta" : "Ver pedidos"}</Text>
-          </Pressable>
-        </View>
         <Text style={styles.gpsCoords}>{gpsLabel}</Text>
       </View>
 
       <View style={styles.metricsRow}>
-        <Metric value={pending.length} label="Pendientes" color={dk.orange} />
-        <Metric value={activeOrders.length} label="En proceso" color={dk.cyan} />
+        <Metric value={pending.length} label="Pendiente de recoger" color={dk.orange} />
+        <Metric value={activeOrders.length} label="En reparto" color={dk.cyan} />
         <Metric value={delivered.length} label="Entregados" color={dk.green} />
       </View>
 
@@ -131,20 +146,31 @@ export default function HomeDashboard({ profile, orders, loading, loadError, onR
       {focus ? (
         <View style={styles.focusCard}>
           <View style={styles.focusTop}>
-            <View style={{ flex: 1 }}>
+            <Pressable style={{ flex: 1 }} onPress={() => onOpenOrder(focus)}>
               <Text style={styles.focusEyebrow}>PEDIDO ACTUAL</Text>
               <Text style={styles.focusName} numberOfLines={1}>{focus.customer_name}</Text>
               <Text style={styles.focusAddress} numberOfLines={2}>{focus.address}{focus.neighborhood ? `, ${focus.neighborhood}` : ""} · {focus.city}</Text>
-            </View>
+            </Pressable>
             <View style={[styles.focusBadge, { backgroundColor: statusColor(focus.status) + "22", borderColor: statusColor(focus.status) + "66" }]}>
-              <Text style={[styles.focusBadgeText, { color: statusColor(focus.status) }]}>{statusLabels[focus.status]}</Text>
+              <Text style={[styles.focusBadgeText, { color: statusColor(focus.status) }]}>{focusStatusLabel(focus.status)}</Text>
             </View>
           </View>
           <View style={styles.quickRow}>
             <QuickAction icon="call" label="Llamar" color={dk.green} onPress={() => call(focus.customer_phone)} />
-            <QuickAction icon="navigate" label="Waze" color={dk.cyan} onPress={() => waze(`${focus.address} ${focus.city}`)} />
-            <QuickAction icon="map" label="Maps" color={dk.orange} onPress={() => maps(`${focus.address} ${focus.city}`)} />
+            {focus.status !== "pending" && (
+              <>
+                <QuickAction icon="navigate" label="Waze" color={dk.cyan} onPress={() => waze(`${focus.address} ${focus.city}`)} />
+                <QuickAction icon="map" label="Maps" color={dk.orange} onPress={() => maps(`${focus.address} ${focus.city}`)} />
+              </>
+            )}
           </View>
+          {focus.status !== "delivered" && focus.status !== "not_delivered" && focus.status !== "cancelled" && (
+            <Pressable style={({ pressed }) => [styles.primaryAction, pressed && styles.pressed]} onPress={handlePrimaryAction}>
+              <Text style={styles.primaryActionText}>
+                {focus.status === "pending" ? "Iniciar reparto" : focus.status === "picked_up" ? "En camino" : "Finalizar entrega"}
+              </Text>
+            </Pressable>
+          )}
         </View>
       ) : (
         <View style={styles.emptyCard}>
@@ -234,6 +260,8 @@ const styles = StyleSheet.create({
   quickRow: { flexDirection: "row", gap: 8, marginTop: 14 },
   quickButton: { flex: 1, minHeight: 44, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, borderRadius: 13, borderWidth: 1 },
   quickLabel: { fontSize: 11, fontWeight: "900" },
+  primaryAction: { marginTop: 14, minHeight: 48, alignItems: "center", justifyContent: "center", borderRadius: 14, backgroundColor: dk.orange },
+  primaryActionText: { color: "#0A1424", fontSize: 13, fontWeight: "900" },
   pressed: { opacity: 0.7 },
   emptyCard: { alignItems: "center", padding: 22, borderRadius: 20, backgroundColor: dk.card, borderWidth: 1, borderColor: dk.border },
   emptyTitle: { marginTop: 8, color: dk.text, fontSize: 14, fontWeight: "900" },

@@ -309,6 +309,26 @@ export default function OrdersScreen({ client, profile, onSignOut }: Props) {
     }
   }
 
+  async function changeHomeOrderStatus(order: { id: string }, status: OrderStatus) {
+    if (operationInProgress.current) return;
+    operationInProgress.current = true;
+    setBusy(true);
+    setMessage("");
+    try {
+      const { error } = await client.rpc("set_business_order_status", { p_order: order.id, p_status: status });
+      if (error) showMessage(`No se pudo actualizar el pedido: ${error.message}`, "error");
+      else {
+        showMessage(`Pedido actualizado: ${statusLabels[status].toLocaleLowerCase("es-CO")}.`, "success");
+        await refresh();
+      }
+    } catch {
+      showMessage("No se pudo actualizar el estado por un problema de conexión. Inténtalo de nuevo.", "error");
+    } finally {
+      operationInProgress.current = false;
+      setBusy(false);
+    }
+  }
+
   async function changeCourierStatus(status: OrderStatus) {
     if (!selected) return;
     if (status === "not_delivered" && !reason) {
@@ -545,7 +565,7 @@ export default function OrdersScreen({ client, profile, onSignOut }: Props) {
         {isDarkHome ? (
           <>
             <BrandHeader dark />
-            <HomeDashboard profile={profile} orders={orders as any} loading={loading} loadError={loadError} onRefresh={refresh} onOpenOrder={openOrder} onGoToOrders={() => setTab("orders")} />
+            <HomeDashboard profile={profile} orders={orders as any} loading={loading} loadError={loadError} onRefresh={refresh} onOpenOrder={openOrder} onChangeStatus={changeHomeOrderStatus} />
           </>
         ) : (
           <>
