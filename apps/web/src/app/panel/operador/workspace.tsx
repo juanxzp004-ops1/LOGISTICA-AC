@@ -14,7 +14,7 @@ export default function OperatorWorkspace() {
   const [ownerName, setOwnerName] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  const [result, setResult] = useState<{ email: string; tempPassword: string } | null>(null);
+  const [result, setResult] = useState<{ email: string; webUrl: string; emailSent: boolean; tempPassword?: string } | null>(null);
   const [companies, setCompanies] = useState<CompanyRow[]>([]);
   const [events, setEvents] = useState<OnboardingEvent[]>([]);
   const [loading, setLoading] = useState(true);
@@ -46,7 +46,7 @@ export default function OperatorWorkspace() {
       });
       const data = await res.json();
       if (!res.ok) { setMessage(data?.error ?? "No se pudo crear la empresa."); return; }
-      setResult({ email: data.email, tempPassword: data.tempPassword });
+      setResult(data);
       setMessage(data.message ?? "Empresa creada.");
       setName(""); setLegalName(""); setOwnerEmail(""); setOwnerName("");
       void loadCompanies();
@@ -89,9 +89,11 @@ export default function OperatorWorkspace() {
 
           {result && (
             <div className="operator-password" role="status">
-              Cuenta creada · <b>{result.email}</b><br />
-              Contraseña temporal (entrégala al propietario, no se volverá a mostrar):<br />
-              <code>{result.tempPassword}</code>
+              {result.emailSent ? (
+                <>Se envió un correo a <b>{result.email}</b> para que establezca su contraseña.<br />Web de acceso: <b>{result.webUrl}</b></>
+              ) : (
+                <>No se pudo enviar el correo. Entrega esta contraseña temporal a <b>{result.email}</b>:<br /><code>{result.tempPassword}</code></>
+              )}
             </div>
           )}
           {message && <p className="orders-message" role="status">{message}</p>}

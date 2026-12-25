@@ -87,10 +87,22 @@ export async function POST(request: NextRequest) {
     await admin.from("platform_onboarding_events").insert({ operator_user_id: operatorId, company_id: companyId, owner_email: ownerEmail });
   } catch { /* La auditoría es best-effort; no bloquea el alta. */ }
 
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "";
+  let emailSent = false;
+  try {
+    // El propietario define su propia contraseña desde un enlace (más seguro).
+    await admin.auth.resetPasswordForEmail(ownerEmail, siteUrl ? { redirectTo: siteUrl } : {});
+    emailSent = true;
+  } catch { /* Si falla el correo, se entrega la contraseña temporal como respaldo. */ }
+
   return NextResponse.json({
-    message: `Empresa creada. Entrega estas credenciales al propietario.`,
+    message: emailSent
+      ? `Empresa creada. Se envió un correo a ${ownerEmail} para que establezca su contraseña.`
+      : `Empresa creada, pero no se pudo enviar el correo. Entrega la contraseña temporal al propietario.`,
     companyId,
     email: ownerEmail,
-    tempPassword,
+    webUrl: siteUrl,
+    emailSent,
+    ...(emailSent ? {} : { tempPassword }),
   }, { status: 201 });
 }
