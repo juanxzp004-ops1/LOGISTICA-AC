@@ -268,3 +268,20 @@ button, input { font: inherit; }
   width: 56px; height: 56px; border-radius: 50%; background: #e6f6ee; color: #16794c;
   font-size: 28px; display: grid; place-items: center; margin: 0 auto;
 }
+
+/* ===== Tabla de Clientes (empresas activas) ===== */
+.clients-table-wrap { overflow-x: auto; }
+.clients-table { width: 100%; border-collapse: collapse; font-size: 14px; min-width: 560px; }
+.clients-table thead th {
+  text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .04em;
+  color: var(--muted); font-weight: 700; padding: 10px 12px; border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+.clients-table tbody td { padding: 12px; border-bottom: 1px solid var(--line); color: var(--ink); vertical-align: top; }
+.clients-table tbody tr:last-child td { border-bottom: none; }
+.clients-table tbody tr:hover { background: #f7f9fb; }
+.clients-name { font-weight: 700; color: var(--navy); }
+.clients-legal { color: var(--muted); }
+.clients-owner { color: var(--ink); }
+.clients-email { color: var(--orange); text-decoration: none; }
+.clients-email:hover { text-decoration: underline; }
