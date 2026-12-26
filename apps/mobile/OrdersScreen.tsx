@@ -4,6 +4,7 @@ import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@logistica-ac/shared";
+import NetInfo from "@react-native-community/netinfo";
 import {
   BottomNavigation,
   BrandHeader,
@@ -82,6 +83,7 @@ export default function OrdersScreen({ client, profile, onSignOut }: Props) {
   const operationInProgress = useRef(false);
   const [premiumError, setPremiumError] = useState<PremiumError | null>(null);
   const pingTimer = useRef<ReturnType<typeof setInterval> | null>(null);
+  const flushTimer = useRef<ReturnType<typeof setInterval> | null>(null);
   const pingState = useRef({ lastAt: 0, lastLat: 0, lastLng: 0, stopped: false });
   const selected = orders.find((order) => order.id === selectedId) ?? null;
   const pendingOrders = orders.filter((order) => order.status === "pending");
@@ -95,6 +97,22 @@ export default function OrdersScreen({ client, profile, onSignOut }: Props) {
   coordsRef.current = coords;
   const ordersRef = useRef(orders);
   ordersRef.current = orders;
+
+  const stopForPremium = useCallback((premium: PremiumError) => {
+    setPremiumError(premium);
+    pingState.current.stopped = true;
+    if (pingTimer.current) { clearInterval(pingTimer.current); pingTimer.current = null; }
+    if (flushTimer.current) { clearInterval(flushTimer.current); flushTimer.current = null; }
+    void clearOfflinePings();
+  }, []);
+
+  const flushQueue = useCallback(async () => {
+    if (pingState.current.stopped) return;
+    const activeIds = new Set(ordersRef.current.filter((o) => o.status === "in_transit").map((o) => o.id));
+    const premium = await flushOfflinePings(client, activeIds);
+    if (premium) stopForPremium(premium);
+  }, [client, stopForPremium]);
+
   const businessOrders = orders as Database["public"]["Tables"]["business_orders"]["Row"][];
   const routable = !personal ? businessOrders.filter((o) => !["delivered", "not_delivered", "cancelled"].includes(o.status)) : [];
   const route = optimizeRoute(routable, coords);
@@ -177,16 +195,9 @@ export default function OrdersScreen({ client, profile, onSignOut }: Props) {
   useEffect(() => {
     if (!pingTarget) {
       if (pingTimer.current) { clearInterval(pingTimer.current); pingTimer.current = null; }
-      void clearOfflinePings(); // sin pedidos en tránsito: descarta pings huérfanos
       return;
     }
     const orderId = pingTarget.id;
-    const stopForPremium = (premium: PremiumError) => {
-      setPremiumError(premium);
-      pingState.current.stopped = true;
-      if (pingTimer.current) { clearInterval(pingTimer.current); pingTimer.current = null; }
-      void clearOfflinePings();
-    };
     const send = async () => {
       const c = coordsRef.current;
       if (!c || pingState.current.stopped) return;
@@ -204,18 +215,26 @@ export default function OrdersScreen({ client, profile, onSignOut }: Props) {
         // errores no premium y no red se ignoran.
       }
     };
-    const flush = async () => {
-      if (pingState.current.stopped) return;
-      const activeIds = new Set(ordersRef.current.filter((o) => o.status === "in_transit").map((o) => o.id));
-      const premium = await flushOfflinePings(client, activeIds);
-      if (premium) stopForPremium(premium);
-    };
     void send();
-    pingTimer.current = setInterval(() => { void send(); void flush(); }, 15000);
+    pingTimer.current = setInterval(() => { void send(); }, 15000);
     return () => {
       if (pingTimer.current) { clearInterval(pingTimer.current); pingTimer.current = null; }
     };
-  }, [pingTarget?.id, personal, client]);
+  }, [pingTarget?.id, personal, client, stopForPremium]);
+
+  // Cola offline: reintento periódico y al recuperar conexión.
+  useEffect(() => {
+    if (personal) return;
+    void flushQueue();
+    flushTimer.current = setInterval(() => { void flushQueue(); }, 30000);
+    const unsubscribe = NetInfo.addEventListener((state) => {
+      if (state.isConnected) void flushQueue();
+    });
+    return () => {
+      if (flushTimer.current) { clearInterval(flushTimer.current); flushTimer.current = null; }
+      unsubscribe();
+    };
+  }, [personal, flushQueue]);
 
   useEffect(() => {
     if (!selectedId) {
