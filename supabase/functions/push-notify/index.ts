@@ -102,6 +102,15 @@ async function rest(
   });
 }
 
+async function hasFeature(companyId: string, feature: string): Promise<boolean> {
+  const res = await rest("rpc/has_company_feature", {
+    method: "POST",
+    body: { p_company_id: companyId, p_feature: feature },
+  });
+  if (!res.ok) return false;
+  return (await res.json()) === true;
+}
+
 type Recipient = {
   kind: "assignment" | "order_cancelled" | "order_updated" | "order_reassigned";
   userId: string;
@@ -209,6 +218,11 @@ Deno.serve(async (request: Request) => {
     if (!order) return json({ ok: true, skipped: "order_not_found" });
     if (eventCompanyId && eventCompanyId !== order.company_id) {
       return json({ ok: true, skipped: "company_mismatch" });
+    }
+
+    // Notificaciones enriquecidas (plus): solo si plus_notifications está activo.
+    if (!(await hasFeature(order.company_id, "plus_notifications"))) {
+      return json({ ok: true, feature_locked: "plus_notifications", kind: eventKind });
     }
 
     recipient = {
