@@ -310,3 +310,12 @@ button, input { font: inherit; }
 .modal-btn:disabled { opacity: .55; cursor: not-allowed; }
 .modal-btn-cancel { background: #eef1f5; color: var(--ink); }
 .modal-btn-confirm { background: #c62828; color: #fff; }
+
+.operator-inline { display: flex; gap: 10px; margin: 14px 0; flex-wrap: wrap; }
+.operator-inline input {
+  flex: 1 1 240px; height: 44px; border: 1px solid var(--line); border-radius: 10px;
+  padding: 0 12px; font-size: 14px; color: var(--ink); background: #fff;
+}
+.operator-inline input:focus { outline: none; border-color: var(--orange); box-shadow: 0 0 0 3px rgba(244, 119, 33, .15); }
+.operator-inline .button { width: auto; padding: 0 18px; }
+.operator-row .clients-toggle { flex: none; }
