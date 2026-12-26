@@ -166,14 +166,17 @@ export default function OrdersScreen({ client, profile, onSignOut }: Props) {
     return () => sub.unsubscribe();
   }, [personal, profile.companyId, client, refresh]);
 
-  // Envío de pings de ubicación con throttling mientras un pedido esté en tránsito.
-  const inTransitOrder = !personal ? orders.find((o) => o.status === "in_transit") ?? null : null;
+  // Pings de ubicación con throttling: prioriza el pedido seleccionado si está
+  // en tránsito; si no, sigue al primer pedido en tránsito de la lista.
+  const pingTarget = !personal
+    ? (selected?.status === "in_transit" ? selected : orders.find((o) => o.status === "in_transit") ?? null)
+    : null;
   useEffect(() => {
-    if (!inTransitOrder) {
+    if (!pingTarget) {
       if (pingTimer.current) { clearInterval(pingTimer.current); pingTimer.current = null; }
       return;
     }
-    const orderId = inTransitOrder.id;
+    const orderId = pingTarget.id;
     const send = async () => {
       const c = coordsRef.current;
       if (!c || pingState.current.stopped) return;
@@ -196,7 +199,7 @@ export default function OrdersScreen({ client, profile, onSignOut }: Props) {
     return () => {
       if (pingTimer.current) { clearInterval(pingTimer.current); pingTimer.current = null; }
     };
-  }, [inTransitOrder?.id, personal, client]);
+  }, [pingTarget?.id, personal, client]);
 
   useEffect(() => {
     if (!selectedId) {
