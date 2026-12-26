@@ -1,25 +1,34 @@
 import { SESClient, SendEmailCommand } from "@aws-sdk/client-ses";
+import { getSupabaseAdminClient } from "./supabase-admin";
 
-/**
- * Envío de correos transaccionales con AWS SES (solo desde el servidor).
- * Requiere las variables de entorno:
- *   AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY (credenciales IAM con ses:SendEmail)
- *   SES_REGION (p. ej. us-east-2) y SES_FROM_EMAIL (identidad verificada).
- */
+type SesConfig = { access_key_id: string; secret_access_key: string; region: string; from_email: string };
+
+// Lee la configuración de SES desde public.ses_settings (solo service_role
+// puede leerla), de modo que no dependa de variables de entorno de Amplify.
+async function getSesConfig(): Promise<SesConfig> {
+  const admin = getSupabaseAdminClient();
+  const { data, error } = await admin
+    .from("ses_settings")
+    .select("access_key_id,secret_access_key,region,from_email")
+    .eq("id", 1)
+    .maybeSingle();
+  if (error || !data) throw new Error("No se pudo leer la configuración de SES.");
+  return data as SesConfig;
+}
+
+/** Envío de correos transaccionales con AWS SES (solo desde el servidor). */
 export async function sendEmail({ to, subject, text, html }: { to: string; subject: string; text: string; html?: string }): Promise<void> {
-  const region = process.env.SES_REGION ?? "us-east-2";
-  const from = process.env.SES_FROM_EMAIL;
-  // Se usan nombres propios (SES_AWS_*) para no chocar con las credenciales
-  // que Amplify inyecta automáticamente en AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY.
-  const accessKeyId = process.env.SES_AWS_ACCESS_KEY_ID;
-  const secretAccessKey = process.env.SES_AWS_SECRET_ACCESS_KEY;
-  if (!from || !accessKeyId || !secretAccessKey) {
-    throw new Error("Falta configurar SES (SES_FROM_EMAIL, SES_AWS_ACCESS_KEY_ID, SES_AWS_SECRET_ACCESS_KEY).");
+  const config = await getSesConfig();
+  if (!config.from_email || !config.access_key_id || !config.secret_access_key) {
+    throw new Error("Falta configurar SES (ses_settings).");
   }
 
-  const client = new SESClient({ region, credentials: { accessKeyId, secretAccessKey } });
+  const client = new SESClient({
+    region: config.region || "us-east-2",
+    credentials: { accessKeyId: config.access_key_id, secretAccessKey: config.secret_access_key },
+  });
   await client.send(new SendEmailCommand({
-    Source: from,
+    Source: config.from_email,
     Destination: { ToAddresses: [to] },
     Message: {
       Subject: { Data: subject },
