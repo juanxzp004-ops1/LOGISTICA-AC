@@ -7,7 +7,7 @@ const PLANS = [
   {
     code: "pro",
     name: "Plan Pro",
-    amountInCents: 5000000,
+    amountInCents: 4990000,
     description: "Rastreo en tiempo real, notificaciones plus y enlace de destinatario.",
   },
 ];
