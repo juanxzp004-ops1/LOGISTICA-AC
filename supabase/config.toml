@@ -424,3 +424,8 @@ verify_jwt = false
 # La invoca pg_cron con el header x-push-secret; no usa JWT de Supabase.
 [functions.push-receipts]
 verify_jwt = false
+
+# Webhook de Wompi: lo invoca Wompi (servicio externo, sin JWT de Supabase).
+# La seguridad la aporta la verificación de firma HMAC-SHA256 del evento.
+[functions.wompi-webhook]
+verify_jwt = false
