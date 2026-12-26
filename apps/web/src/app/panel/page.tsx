@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { getSupabaseServerClient } from "@/lib/supabase-server";
+import { getCompanySubscription } from "@/lib/subscriptions";
 import DashboardWorkspace from "./workspace";
 import "leaflet/dist/leaflet.css";
 import "./dashboard.css";
@@ -40,6 +41,12 @@ export default async function BusinessPanelPage() {
     .maybeSingle();
   if (!company) redirect("/");
 
+  let showUpgradeBanner = false;
+  try {
+    const subscription = await getCompanySubscription(membership.company_id);
+    showUpgradeBanner = !subscription || subscription.plan_code === "free";
+  } catch { /* el aviso es best-effort */ }
+
   return (
     <DashboardWorkspace
       companyId={membership.company_id}
@@ -47,6 +54,7 @@ export default async function BusinessPanelPage() {
       actorName={profile.display_name}
       actorEmail={user.email ?? ""}
       actorRole={actorRole}
+      showUpgradeBanner={showUpgradeBanner}
     />
   );
 }

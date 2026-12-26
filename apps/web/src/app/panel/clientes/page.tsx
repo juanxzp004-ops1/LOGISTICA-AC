@@ -21,11 +21,12 @@ export default async function ClientesPage() {
   if (!user) redirect("/");
 
   const admin = getSupabaseAdminClient();
-  const { data: operator } = await admin.from("platform_operators").select("user_id").eq("user_id", user.id).maybeSingle();
+  const { data: operator } = await admin.from("platform_operators").select("role").eq("user_id", user.id).maybeSingle();
   if (!operator) redirect("/panel");
+  const isSuperadmin = operator.role === "superadmin";
 
   const { data, error } = await admin.rpc("list_companies_with_owners");
   const rows: ClientRow[] = Array.isArray(data) ? data : [];
 
-  return <ClientesWorkspace initialCompanies={rows} loadError={!!error} />;
+  return <ClientesWorkspace initialCompanies={rows} loadError={!!error} isSuperadmin={isSuperadmin} />;
 }

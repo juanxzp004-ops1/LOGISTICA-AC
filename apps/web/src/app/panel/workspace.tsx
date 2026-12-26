@@ -140,6 +140,7 @@ type Props = {
   actorName: string;
   actorEmail: string;
   actorRole: "owner" | "admin";
+  showUpgradeBanner: boolean;
 };
 
 const MAP_INTERVAL_MS = 240000; // 4 minutos
@@ -717,7 +718,7 @@ function VolumeChart({ metrics }: { metrics: Metrics }) {
 /* ============================================================
    Workspace del Dashboard
    ============================================================ */
-export default function DashboardWorkspace({ companyId, companyName, actorName, actorEmail, actorRole }: Props) {
+export default function DashboardWorkspace({ companyId, companyName, actorName, actorEmail, actorRole, showUpgradeBanner }: Props) {
   const router = useRouter();
 
   const [orders, setOrders] = useState<OrderRow[]>([]);
@@ -726,6 +727,7 @@ export default function DashboardWorkspace({ companyId, companyName, actorName, 
   const [couriers, setCouriers] = useState<Courier[]>([]);
   const [company, setCompany] = useState<CompanyInfo | null>(null);
   const [actor, setActor] = useState<ActorInfo>({ id: "", email: actorEmail, displayName: actorName, role: actorRole });
+  const [showUpgrade, setShowUpgrade] = useState(showUpgradeBanner);
 
   const [loaded, setLoaded] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -2006,6 +2008,15 @@ export default function DashboardWorkspace({ companyId, companyName, actorName, 
       </header>
 
       <main className="d-main">
+        {showUpgrade && (
+          <div className="d-upgrade-banner" role="status">
+            <div className="d-upgrade-text">
+              <strong>Tu plan actual es Gratis.</strong>
+              <span>Amplía pedidos, equipo y funciones premium. <Link href="/panel/facturacion">Ver planes</Link></span>
+            </div>
+            <button type="button" className="d-upgrade-close" aria-label="Cerrar aviso" onClick={() => setShowUpgrade(false)}>×</button>
+          </div>
+        )}
         {!loaded && loading && (
           <div className="d-loading" role="status">
             <Loader2 size={22} className="d-spin" aria-hidden="true" />

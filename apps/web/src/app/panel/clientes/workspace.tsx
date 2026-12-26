@@ -8,14 +8,18 @@ import type { ClientRow } from "./page";
 export default function ClientesWorkspace({
   initialCompanies,
   loadError,
+  isSuperadmin,
 }: {
   initialCompanies: ClientRow[];
   loadError: boolean;
+  isSuperadmin: boolean;
 }) {
   const [companies, setCompanies] = useState<ClientRow[]>(initialCompanies);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [confirmTarget, setConfirmTarget] = useState<ClientRow | null>(null);
+  const [planTarget, setPlanTarget] = useState<ClientRow | null>(null);
+  const [planForm, setPlanForm] = useState({ planCode: "pro", days: "0" });
 
   async function toggle(row: ClientRow) {
     const nextStatus = row.status === "active" ? "suspended" : "active";
@@ -39,6 +43,24 @@ export default function ClientesWorkspace({
     }
     setBusy(false);
     setConfirmTarget(null);
+  }
+
+  async function setPlan(row: ClientRow) {
+    setBusy(true);
+    setError("");
+    try {
+      const res = await fetch(`/api/companies/${row.company_id}/plan`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ planCode: planForm.planCode, days: Number(planForm.days) }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { setError(data.error || "No se pudo aplicar el plan."); setBusy(false); return; }
+      setPlanTarget(null);
+    } catch {
+      setError("Error de conexión.");
+    }
+    setBusy(false);
   }
 
   return (
@@ -106,6 +128,9 @@ export default function ClientesWorkspace({
                         ) : (
                           <button type="button" className="clients-toggle" onClick={() => void toggle(row)} disabled={busy}>Activar</button>
                         )}
+                        {isSuperadmin && (
+                          <button type="button" className="clients-toggle" onClick={() => setPlanTarget(row)} disabled={busy}>Plan</button>
+                        )}
                       </td>
                     </tr>
                   ))}
@@ -129,6 +154,28 @@ export default function ClientesWorkspace({
               <button type="button" className="modal-btn modal-btn-cancel" onClick={() => setConfirmTarget(null)} disabled={busy}>No, cancelar</button>
               <button type="button" className="modal-btn modal-btn-confirm" onClick={() => void toggle(confirmTarget)} disabled={busy}>Sí, desactivar</button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {planTarget && (
+        <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Inyectar plan">
+          <div className="modal-card">
+            <h3>Plan de {planTarget.name}</h3>
+            <p>Asigna un plan y, opcionalmente, días adicionales de vigencia.</p>
+            <div className="plan-form">
+              <select value={planForm.planCode} onChange={(e) => setPlanForm({ ...planForm, planCode: e.target.value })}>
+                <option value="free">Free · 60 pedidos/mes · 1 admin · 1 domiciliario</option>
+                <option value="basic">Básico · 100 pedidos/mes · 2 admins · 3 domiciliarios · live tracking</option>
+                <option value="pro">Pro · ilimitado · 10 admins · 10 domiciliarios · todas las funciones</option>
+              </select>
+              <input type="number" min={0} placeholder="Días extra (0 = sin cambio)" value={planForm.days} onChange={(e) => setPlanForm({ ...planForm, days: e.target.value })} />
+            </div>
+            <div className="modal-actions">
+              <button type="button" className="modal-btn modal-btn-cancel" onClick={() => setPlanTarget(null)} disabled={busy}>Cancelar</button>
+              <button type="button" className="modal-btn modal-btn-confirm" onClick={() => void setPlan(planTarget)} disabled={busy}>Aplicar plan</button>
+            </div>
+            {error && <p className="orders-message" role="status">{error}</p>}
           </div>
         </div>
       )}

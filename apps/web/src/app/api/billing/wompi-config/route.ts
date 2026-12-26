@@ -5,10 +5,16 @@ import { getWompiSettings, wompiIntegrity } from "@/lib/wompi";
 
 const PLANS = [
   {
+    code: "basic",
+    name: "Plan Básico",
+    amountInCents: 2990000,
+    description: "100 pedidos/mes, 2 admins, 3 domiciliarios y rastreo en tiempo real.",
+  },
+  {
     code: "pro",
     name: "Plan Pro",
     amountInCents: 4990000,
-    description: "Rastreo en tiempo real, notificaciones plus y enlace de destinatario.",
+    description: "Pedidos ilimitados, 10 admins, 10 domiciliarios y todas las funciones.",
   },
 ];
 
