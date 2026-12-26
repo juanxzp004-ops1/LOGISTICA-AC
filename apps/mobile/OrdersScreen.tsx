@@ -26,6 +26,7 @@ import { formatDistance, optimizeRoute } from "./route";
 import { useCurrentLocation } from "./useLocation";
 import { notifyNewOrder, registerPushToken } from "./notifications";
 import { subscribeToCompanyOrders, sendLocationPing, mapPremiumError, type PremiumError } from "./liveTracking";
+import { enqueueOfflinePing, clearOfflinePings, flushOfflinePings, isNetworkError } from "./offlineQueue";
 
 type Order = Database["public"]["Tables"]["business_orders"]["Row"] | Database["public"]["Tables"]["personal_orders"]["Row"];
 type Profile = { name: string; experience: "courier_mobile" | "personal_mobile"; userId: string; membershipId?: string; companyName?: string; companyId?: string };
@@ -92,6 +93,8 @@ export default function OrdersScreen({ client, profile, onSignOut }: Props) {
   const { coords } = useCurrentLocation(!personal);
   const coordsRef = useRef(coords);
   coordsRef.current = coords;
+  const ordersRef = useRef(orders);
+  ordersRef.current = orders;
   const businessOrders = orders as Database["public"]["Tables"]["business_orders"]["Row"][];
   const routable = !personal ? businessOrders.filter((o) => !["delivered", "not_delivered", "cancelled"].includes(o.status)) : [];
   const route = optimizeRoute(routable, coords);
@@ -174,9 +177,16 @@ export default function OrdersScreen({ client, profile, onSignOut }: Props) {
   useEffect(() => {
     if (!pingTarget) {
       if (pingTimer.current) { clearInterval(pingTimer.current); pingTimer.current = null; }
+      void clearOfflinePings(); // sin pedidos en tránsito: descarta pings huérfanos
       return;
     }
     const orderId = pingTarget.id;
+    const stopForPremium = (premium: PremiumError) => {
+      setPremiumError(premium);
+      pingState.current.stopped = true;
+      if (pingTimer.current) { clearInterval(pingTimer.current); pingTimer.current = null; }
+      void clearOfflinePings();
+    };
     const send = async () => {
       const c = coordsRef.current;
       if (!c || pingState.current.stopped) return;
@@ -187,15 +197,21 @@ export default function OrdersScreen({ client, profile, onSignOut }: Props) {
       } catch (error) {
         const premium = mapPremiumError(error);
         if (premium) {
-          setPremiumError(premium);
-          pingState.current.stopped = true;
-          if (pingTimer.current) { clearInterval(pingTimer.current); pingTimer.current = null; }
+          stopForPremium(premium);
+        } else if (isNetworkError(error)) {
+          await enqueueOfflinePing({ orderId, lat: c.latitude, lng: c.longitude, recordedAt: Date.now() });
         }
-        // Errores no premium (red, etc.) se ignoran: no cuelgan la UI ni reintentan en bucle.
+        // errores no premium y no red se ignoran.
       }
     };
+    const flush = async () => {
+      if (pingState.current.stopped) return;
+      const activeIds = new Set(ordersRef.current.filter((o) => o.status === "in_transit").map((o) => o.id));
+      const premium = await flushOfflinePings(client, activeIds);
+      if (premium) stopForPremium(premium);
+    };
     void send();
-    pingTimer.current = setInterval(() => { void send(); }, 15000);
+    pingTimer.current = setInterval(() => { void send(); void flush(); }, 15000);
     return () => {
       if (pingTimer.current) { clearInterval(pingTimer.current); pingTimer.current = null; }
     };
