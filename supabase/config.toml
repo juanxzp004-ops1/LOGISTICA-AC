@@ -429,3 +429,7 @@ verify_jwt = false
 # La seguridad la aporta la verificación de firma HMAC-SHA256 del evento.
 [functions.wompi-webhook]
 verify_jwt = false
+
+# Recordatorio de trial: lo invoca pg_cron con el header x-cron-secret.
+[functions.trial-reminder]
+verify_jwt = false
