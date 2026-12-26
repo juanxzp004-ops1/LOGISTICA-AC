@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { getAccountExperience, type AccountType, type CompanyRole } from "@logistica-ac/shared";
 import { getSupabaseBrowserClient } from "@/lib/supabase";
 
@@ -19,8 +20,6 @@ export default function HomePage() {
   const [profile, setProfile] = useState<SignedInProfile | null>(null);
   const [invitationSetup, setInvitationSetup] = useState(false);
   const [resetPassword, setResetPassword] = useState(false);
-  const [resetFlow, setResetFlow] = useState(false);
-  const [resetCode, setResetCode] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const authReturnStarted = useRef(false);
@@ -196,47 +195,6 @@ export default function HomePage() {
     setPassword("");
   }
 
-  async function forgotPassword() {
-    if (!supabase) return;
-    const target = email.trim();
-    if (!/^\S+@\S+\.\S+$/.test(target)) {
-      setMessage("Escribe tu correo electrónico para enviarte el código de recuperación.");
-      return;
-    }
-    setBusy(true);
-    setMessage("");
-    const { error } = await supabase.auth.signInWithOtp({ email: target, options: { shouldCreateUser: false } });
-    if (error) setMessage("No se pudo enviar el código de recuperación. Verifica el correo e inténtalo de nuevo.");
-    else { setResetFlow(true); setMessage("Te enviamos un código de 6 dígitos a tu correo. Escríbelo junto con tu nueva contraseña."); }
-    setBusy(false);
-  }
-
-  async function completeOtpReset(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!supabase) return;
-    if (!/^\d{6}$/.test(resetCode.trim())) { setMessage("Escribe el código de 6 dígitos que recibiste."); return; }
-    if (password.length < 6 || password !== passwordConfirmation) {
-      setMessage(password.length < 6 ? "La contraseña debe tener al menos seis caracteres." : "Las contraseñas no coinciden.");
-      return;
-    }
-    setBusy(true);
-    setMessage("");
-    const { error: otpError } = await supabase.auth.verifyOtp({ email: email.trim(), token: resetCode.trim(), type: "email" });
-    if (otpError) { setMessage(otpError.message); setBusy(false); return; }
-    const { error: pwdError } = await supabase.auth.updateUser({ password });
-    if (pwdError) { setMessage(pwdError.message); setBusy(false); return; }
-    setResetFlow(false);
-    setResetCode("");
-    setPassword("");
-    setPasswordConfirmation("");
-    const { data: { user } } = await supabase.auth.getUser();
-    if (user) {
-      const allowed = await loadProfile(user.id);
-      if (allowed) router.replace("/panel");
-    }
-    setBusy(false);
-  }
-
   async function completeReset(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!supabase) return;
@@ -306,23 +264,7 @@ export default function HomePage() {
       </section>
 
       <section className="form-panel">
-        {resetFlow ? (
-          <div className="card">
-            <p className="eyebrow">RECUPERACIÓN DE CONTRASEÑA</p>
-            <h2>Código de verificación</h2>
-            <p className="muted">Revisa tu correo y escribe el código de 6 dígitos junto con tu nueva contraseña.</p>
-            <form onSubmit={completeOtpReset} className="login-form">
-              <label htmlFor="reset-code">Código de 6 dígitos</label>
-              <input id="reset-code" type="text" inputMode="numeric" autoComplete="one-time-code" required pattern="\d{6}" maxLength={6} value={resetCode} onChange={(event) => setResetCode(event.target.value.replace(/\D/g, ""))} />
-              <label htmlFor="reset-password">Nueva contraseña</label>
-              <input id="reset-password" type="password" autoComplete="new-password" required minLength={6} value={password} onChange={(event) => setPassword(event.target.value)} />
-              <label htmlFor="reset-password-confirm">Repite la contraseña</label>
-              <input id="reset-password-confirm" type="password" autoComplete="new-password" required minLength={6} value={passwordConfirmation} onChange={(event) => setPasswordConfirmation(event.target.value)} />
-              <button className="button" type="submit" disabled={busy}>{busy ? "Verificando…" : "Restablecer contraseña"}</button>
-            </form>
-            {message && <p className="message" role="status">{message}</p>}
-          </div>
-        ) : resetPassword ? (
+        {resetPassword ? (
           <div className="card">
             <p className="eyebrow">NUEVA CONTRASEÑA</p>
             <h2>Establece tu contraseña</h2>
@@ -373,7 +315,7 @@ export default function HomePage() {
               <input id="password" type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} />
               <button className="button" type="submit" disabled={busy}>{busy ? "Verificando…" : "Entrar a la plataforma"}</button>
             </form>
-            <button type="button" className="forgot-link" onClick={() => void forgotPassword()} disabled={busy}>¿Olvidaste tu contraseña?</button>
+            <Link href="/recuperar" className="forgot-link">¿Olvidaste tu contraseña?</Link>
             {message && <p className="message" role="status">{message}</p>}
             {!supabase && <p className="setup-note">Para conectar este formulario a Supabase, configura la URL y la clave pública del proyecto. No se guardan claves dentro del código.</p>}
           </div>

@@ -180,3 +180,91 @@ button, input { font: inherit; }
 .operator-row b, .operator-row small { display: block; }
 .operator-row b { color: var(--navy); overflow-wrap: anywhere; }
 .operator-row small { margin-top: 4px; color: var(--muted); font-size: 12px; }
+
+/* ===== Flujo de recuperación de contraseña (3 pasos) ===== */
+.rp-shell {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: radial-gradient(1200px 600px at 50% -10%, #0c1e35 0%, #061224 55%, #040b18 100%);
+}
+.rp-card {
+  width: 100%;
+  max-width: 420px;
+  background: #fff;
+  border-radius: 22px;
+  padding: 30px 28px;
+  box-shadow: 0 24px 60px rgba(4, 11, 24, .35);
+}
+.rp-brand { display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 8px; }
+.rp-brand-mark {
+  width: 34px; height: 34px; border-radius: 10px;
+  background: #f7b500; color: #0c1e35; font-weight: 900;
+  display: grid; place-items: center; font-size: 13px;
+}
+.rp-brand-name { color: #0c1e35; font-weight: 900; font-size: 15px; letter-spacing: .02em; }
+.rp-title { text-align: center; color: #0c1e35; font-size: 21px; font-weight: 800; margin: 4px 0 4px; }
+.rp-subtitle { text-align: center; color: var(--muted); font-size: 13px; margin: 0 0 16px; }
+.rp-muted { color: var(--muted); font-size: 13px; }
+
+.rp-progress-track { height: 6px; border-radius: 999px; background: #eef1f5; overflow: hidden; margin-bottom: 6px; }
+.rp-progress-fill { height: 100%; border-radius: 999px; background: #f7b500; transition: width .35s ease; }
+.rp-step-label { text-align: center; color: #8a94a6; font-size: 12px; font-weight: 700; margin: 0 0 18px; }
+
+.rp-form { display: grid; gap: 12px; }
+.rp-label { font-size: 12px; font-weight: 700; color: #33415c; }
+.rp-input {
+  width: 100%; height: 46px; border: 1px solid #d9dfe8; border-radius: 12px;
+  padding: 0 14px; font-size: 15px; color: #0c1e35; background: #fff;
+}
+.rp-input:focus { outline: none; border-color: #f7b500; box-shadow: 0 0 0 3px rgba(247, 181, 0, .18); }
+.rp-hint { color: var(--muted); font-size: 13px; margin: 0; text-align: center; }
+.rp-btn {
+  display: flex; align-items: center; justify-content: center; width: 100%; height: 46px;
+  border: none; border-radius: 12px; background: #f7b500; color: #0c1e35;
+  font-weight: 800; font-size: 14px; cursor: pointer; text-decoration: none;
+  transition: filter .15s ease, transform .05s ease;
+}
+.rp-btn:hover { filter: brightness(1.04); }
+.rp-btn:disabled { opacity: .55; cursor: not-allowed; }
+.rp-link {
+  justify-self: center; background: none; border: none; color: #0c1e35;
+  font-size: 13px; font-weight: 700; cursor: pointer; text-decoration: none;
+}
+.rp-link:hover { text-decoration: underline; }
+.rp-link-btn { background: none; border: none; color: #0c1e35; font-weight: 700; font-size: 13px; cursor: pointer; text-decoration: underline; }
+.rp-error { color: #c62828; background: #fdecea; border: 1px solid #f5c6c0; border-radius: 10px; padding: 10px 12px; font-size: 13px; margin: 14px 0 0; }
+
+.rp-otp { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+.rp-otp-input {
+  width: 100%; height: 54px; text-align: center; font-size: 22px; font-weight: 800;
+  border: 1px solid #d9dfe8; border-radius: 12px; color: #0c1e35; background: #fff;
+}
+.rp-otp-input:focus { outline: none; border-color: #f7b500; box-shadow: 0 0 0 3px rgba(247, 181, 0, .18); }
+.rp-timer { text-align: center; color: #8a94a6; font-size: 13px; margin: 0; }
+
+.rp-password-wrap { position: relative; }
+.rp-password-wrap .rp-input { padding-right: 68px; }
+.rp-eye {
+  position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+  background: none; border: none; color: #0c1e35; font-size: 12px; font-weight: 700;
+  cursor: pointer; padding: 6px 8px;
+}
+.rp-strength-track { height: 6px; border-radius: 999px; background: #eef1f5; overflow: hidden; }
+.rp-strength-fill { height: 100%; border-radius: 999px; transition: width .25s ease; }
+.rp-strength-low { background: #e53935; }
+.rp-strength-mid { background: #f7b500; }
+.rp-strength-high { background: #22a06b; }
+.rp-strength-label { color: #8a94a6; font-size: 12px; margin: 0; }
+.rp-check-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
+.rp-check { color: #8a94a6; font-size: 13px; }
+.rp-check.ok { color: #16794c; font-weight: 700; }
+
+.rp-done { text-align: center; display: grid; gap: 12px; }
+.rp-done-title { color: #0c1e35; font-size: 18px; font-weight: 800; margin: 0; }
+.rp-check-big {
+  width: 56px; height: 56px; border-radius: 50%; background: #e6f6ee; color: #16794c;
+  font-size: 28px; display: grid; place-items: center; margin: 0 auto;
+}
