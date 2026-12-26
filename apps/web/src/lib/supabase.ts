@@ -9,6 +9,6 @@ export function getSupabaseBrowserClient() {
 
   if (!url || !publishableKey) return null;
 
-  browserClient ??= createBrowserClient<Database>(url, publishableKey, { auth: { flowType: "pkce", detectSessionInUrl: false } });
+  browserClient ??= createBrowserClient<Database>(url, publishableKey, { auth: { flowType: "implicit", detectSessionInUrl: false } });
   return browserClient;
 }
