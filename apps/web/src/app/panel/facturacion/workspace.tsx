@@ -97,7 +97,7 @@ export default function FacturacionWorkspace({
   }, []);
 
   useEffect(() => {
-    const active = sub?.status === "active" && sub?.current_period_end && new Date(sub.current_period_end).getTime() > Date.now();
+    const active = (sub?.status === "active" || sub?.status === "trialing") && sub?.current_period_end && new Date(sub.current_period_end).getTime() > Date.now();
     setNotice(active ? null : "SUBSCRIPTION_REQUIRED");
   }, [sub]);
 
@@ -107,7 +107,7 @@ export default function FacturacionWorkspace({
   }, []);
 
   const wompiConfigured = Boolean(wompi?.publicKey);
-  const active = sub?.status === "active" && sub?.current_period_end && new Date(sub.current_period_end).getTime() > Date.now();
+  const active = (sub?.status === "active" || sub?.status === "trialing") && sub?.current_period_end && new Date(sub.current_period_end).getTime() > Date.now();
 
   async function verifyPayment(manual = false) {
     if (manual) setCheckoutError("");
