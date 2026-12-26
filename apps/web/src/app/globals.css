@@ -329,3 +329,27 @@ button, input { font: inherit; }
 .track-coords { color: #315b6b; font-size: 14px; margin: 4px 0 0; font-family: ui-monospace, Consolas, monospace; }
 .track-events { margin-top: 14px; }
 .track-events .rp-check { color: var(--ink); }
+
+/* Vista de facturación y suscripción */
+.billing-notice {
+  display: flex; flex-direction: column; gap: 4px;
+  padding: 14px 16px; border-radius: 12px; margin-bottom: 16px;
+  background: #fff3ec; border: 1px solid #f5d3b8; color: #9b4310; font-size: 14px;
+}
+.billing-notice strong { font-weight: 800; }
+.billing-summary { display: grid; gap: 10px; }
+.billing-plan-row { display: flex; align-items: center; gap: 12px; }
+.billing-plan-name { font-size: 18px; font-weight: 800; color: var(--navy); }
+.billing-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.billing-chip { padding: 5px 12px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+.billing-chip.on { background: #e6f6ee; color: #16794c; }
+.billing-chip.off { background: #eef1f5; color: #8a94a6; }
+.billing-soon { padding: 16px; border-radius: 12px; background: #f7f9fb; border: 1px dashed var(--line); }
+.billing-soon strong { color: var(--navy); }
+.billing-checkout { display: grid; gap: 12px; }
+.billing-plan-card {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px;
+}
+.billing-plan-card b { color: var(--navy); }
+.billing-plan-card .muted { margin: 4px 0 0; font-size: 13px; }

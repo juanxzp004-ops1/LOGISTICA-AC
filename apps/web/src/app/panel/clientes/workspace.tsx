@@ -53,6 +53,7 @@ export default function ClientesWorkspace({
           <Link href="/panel/pedidos" className="orders-nav-link">Pedidos</Link>
           <Link href="/panel/gestion" className="orders-nav-link">Equipo &amp; Gestión</Link>
           <Link href="/panel/clientes" className="orders-nav-link is-active" aria-current="page">Clientes</Link>
+          <Link href="/panel/facturacion" className="orders-nav-link">Facturación</Link>
           <Link href="/panel/reportes" className="orders-nav-link">Reportes</Link>
           <Link href="/panel/operador" className="orders-nav-link">Operador</Link>
         </nav>

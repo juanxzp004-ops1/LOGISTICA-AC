@@ -1861,6 +1861,7 @@ export default function DashboardWorkspace({ companyId, companyName, actorName, 
             <Link href="/panel/pedidos" className="d-nav-link">Pedidos</Link>
             <Link href="/panel/gestion" className="d-nav-link">Equipo &amp; Gestión</Link>
             <Link href="/panel/clientes" className="d-nav-link">Clientes</Link>
+            <Link href="/panel/facturacion" className="d-nav-link">Facturación</Link>
             <Link href="/panel/reportes" className="d-nav-link">Reportes</Link>
             <Link href="/panel/operador" className="d-nav-link">Operador</Link>
           </nav>

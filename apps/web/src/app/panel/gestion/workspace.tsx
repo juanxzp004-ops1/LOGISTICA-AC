@@ -612,6 +612,7 @@ export default function ManagementWorkspace() {
             <Link href="/panel/pedidos" className="g-nav-link">Pedidos</Link>
             <Link href="/panel/gestion" className="g-nav-link g-active" aria-current="page">Equipo &amp; Gestión</Link>
             <Link href="/panel/clientes" className="g-nav-link">Clientes</Link>
+            <Link href="/panel/facturacion" className="g-nav-link">Facturación</Link>
             <Link href="/panel/reportes" className="g-nav-link">Reportes</Link>
             <Link href="/panel/operador" className="g-nav-link">Operador</Link>
           </nav>
