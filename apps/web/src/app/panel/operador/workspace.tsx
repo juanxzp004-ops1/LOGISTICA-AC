@@ -90,7 +90,7 @@ export default function OperatorWorkspace() {
           {result && (
             <div className="operator-password" role="status">
               {result.emailSent ? (
-                <>Se envió un correo a <b>{result.email}</b> para que establezca su contraseña.<br />Web de acceso: <b>{result.webUrl}</b></>
+                <>Se envió un correo con las credenciales de acceso a <b>{result.email}</b>.<br />Web de acceso: <b>{result.webUrl}</b></>
               ) : (
                 <>No se pudo enviar el correo. Entrega esta contraseña temporal a <b>{result.email}</b>:<br /><code>{result.tempPassword}</code></>
               )}
