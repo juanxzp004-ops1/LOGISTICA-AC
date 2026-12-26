@@ -30,7 +30,7 @@ Deno.serve(async (req: Request) => {
     .maybeSingle();
   if (sesErr || !ses) return json({ error: "SES no configurado." }, 500);
 
-  const { data: trials, error: listErr } = await admin.rpc("list_expiring_trials", { p_days: 3 });
+  const { data: trials, error: listErr } = await admin.rpc("list_expiring_trials", { p_days: 7 });
   if (listErr) return json({ error: listErr.message }, 500);
 
   const list = (trials as Trial[] | null) ?? [];
