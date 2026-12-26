@@ -319,3 +319,13 @@ button, input { font: inherit; }
 .operator-inline input:focus { outline: none; border-color: var(--orange); box-shadow: 0 0 0 3px rgba(244, 119, 33, .15); }
 .operator-inline .button { width: auto; padding: 0 18px; }
 .operator-row .clients-toggle { flex: none; }
+
+/* Página pública de rastreo de destinatario */
+.track-card { max-width: 460px; }
+.track-status { display: grid; grid-template-columns: auto 1fr; gap: 8px 14px; margin: 14px 0; }
+.track-status-label { color: var(--muted); font-size: 12px; font-weight: 700; }
+.track-status-value { color: var(--ink); font-size: 14px; text-align: right; }
+.track-location { margin: 12px 0; padding: 12px; border-radius: 12px; background: #eef9fc; }
+.track-coords { color: #315b6b; font-size: 14px; margin: 4px 0 0; font-family: ui-monospace, Consolas, monospace; }
+.track-events { margin-top: 14px; }
+.track-events .rp-check { color: var(--ink); }
