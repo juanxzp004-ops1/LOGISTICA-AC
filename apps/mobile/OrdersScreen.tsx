@@ -25,6 +25,7 @@ import HomeDashboard from "./HomeDashboard";
 import { formatDistance, optimizeRoute } from "./route";
 import { useCurrentLocation } from "./useLocation";
 import { notifyNewOrder, registerPushToken } from "./notifications";
+import { subscribeToCompanyOrders, sendLocationPing, mapPremiumError, type PremiumError } from "./liveTracking";
 
 type Order = Database["public"]["Tables"]["business_orders"]["Row"] | Database["public"]["Tables"]["personal_orders"]["Row"];
 type Profile = { name: string; experience: "courier_mobile" | "personal_mobile"; userId: string; membershipId?: string; companyName?: string; companyId?: string };
@@ -48,6 +49,15 @@ const emptyForm: Form = {
 
 type Props = { client: SupabaseClient<Database>; profile: Profile; onSignOut: () => void };
 
+function distanceMeters(lat1: number, lng1: number, lat2: number, lng2: number): number {
+  const R = 6371000;
+  const toRad = (x: number) => (x * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
 export default function OrdersScreen({ client, profile, onSignOut }: Props) {
   const personal = profile.experience === "personal_mobile";
   const [tab, setTab] = useState<MobileTab>("home");
@@ -69,6 +79,9 @@ export default function OrdersScreen({ client, profile, onSignOut }: Props) {
   const [eventsLoading, setEventsLoading] = useState(false);
   const [eventsError, setEventsError] = useState("");
   const operationInProgress = useRef(false);
+  const [premiumError, setPremiumError] = useState<PremiumError | null>(null);
+  const pingTimer = useRef<ReturnType<typeof setInterval> | null>(null);
+  const pingState = useRef({ lastAt: 0, lastLat: 0, lastLng: 0, stopped: false });
   const selected = orders.find((order) => order.id === selectedId) ?? null;
   const pendingOrders = orders.filter((order) => order.status === "pending");
   const activeOrders = orders.filter((order) => order.status === "picked_up" || order.status === "in_transit");
@@ -77,6 +90,8 @@ export default function OrdersScreen({ client, profile, onSignOut }: Props) {
   const nameNeedsCompletion = profileName.trim().toLocaleLowerCase("es-CO") === "usuario";
 
   const { coords } = useCurrentLocation(!personal);
+  const coordsRef = useRef(coords);
+  coordsRef.current = coords;
   const businessOrders = orders as Database["public"]["Tables"]["business_orders"]["Row"][];
   const routable = !personal ? businessOrders.filter((o) => !["delivered", "not_delivered", "cancelled"].includes(o.status)) : [];
   const route = optimizeRoute(routable, coords);
@@ -141,6 +156,47 @@ export default function OrdersScreen({ client, profile, onSignOut }: Props) {
     const interval = setInterval(() => { void refresh(true); }, 25000);
     return () => clearInterval(interval);
   }, [personal, refresh, client]);
+
+  // Suscripción en tiempo real a cambios de pedidos de la empresa (solo domiciliarios).
+  useEffect(() => {
+    if (personal || !profile.companyId) return;
+    const sub = subscribeToCompanyOrders(client, profile.companyId, () => {
+      void refresh(true);
+    });
+    return () => sub.unsubscribe();
+  }, [personal, profile.companyId, client, refresh]);
+
+  // Envío de pings de ubicación con throttling mientras un pedido esté en tránsito.
+  const inTransitOrder = !personal ? orders.find((o) => o.status === "in_transit") ?? null : null;
+  useEffect(() => {
+    if (!inTransitOrder) {
+      if (pingTimer.current) { clearInterval(pingTimer.current); pingTimer.current = null; }
+      return;
+    }
+    const orderId = inTransitOrder.id;
+    const send = async () => {
+      const c = coordsRef.current;
+      if (!c || pingState.current.stopped) return;
+      if (pingState.current.lastAt !== 0 && distanceMeters(pingState.current.lastLat, pingState.current.lastLng, c.latitude, c.longitude) < 20) return;
+      try {
+        await sendLocationPing(client, orderId, c.latitude, c.longitude);
+        pingState.current = { lastAt: Date.now(), lastLat: c.latitude, lastLng: c.longitude, stopped: false };
+      } catch (error) {
+        const premium = mapPremiumError(error);
+        if (premium) {
+          setPremiumError(premium);
+          pingState.current.stopped = true;
+          if (pingTimer.current) { clearInterval(pingTimer.current); pingTimer.current = null; }
+        }
+        // Errores no premium (red, etc.) se ignoran: no cuelgan la UI ni reintentan en bucle.
+      }
+    };
+    void send();
+    pingTimer.current = setInterval(() => { void send(); }, 15000);
+    return () => {
+      if (pingTimer.current) { clearInterval(pingTimer.current); pingTimer.current = null; }
+    };
+  }, [inTransitOrder?.id, personal, client]);
 
   useEffect(() => {
     if (!selectedId) {
@@ -581,6 +637,17 @@ export default function OrdersScreen({ client, profile, onSignOut }: Props) {
         {busy && <View style={styles.busyRow}><ActivityIndicator color={palette.orange} /><Text style={styles.muted}>Procesando…</Text></View>}
       </ScrollView>
       <BottomNavigation active={tab} onSelect={(nextTab) => { setTab(nextTab); setMessage(""); }} dark={isDarkHome} />
+      {premiumError && (
+        <View style={styles.paywallBackdrop}>
+          <View style={styles.paywallCard}>
+            <Text style={styles.paywallTitle}>Función premium</Text>
+            <Text style={styles.paywallBody}>{premiumError.message}</Text>
+            <Pressable accessibilityRole="button" style={styles.paywallButton} onPress={() => setPremiumError(null)}>
+              <Text style={styles.paywallButtonText}>Entendido</Text>
+            </Pressable>
+          </View>
+        </View>
+      )}
     </View>
   );
 }
@@ -797,4 +864,10 @@ const styles = StyleSheet.create({
   historyTitle: { color: palette.navy, fontSize: 12, lineHeight: 18, fontWeight: "800" },
   historyText: { marginTop: 3, color: palette.muted, fontSize: 11, lineHeight: 16 },
   historyDate: { marginTop: 4, color: "#8995A5", fontSize: 10 },
+  paywallBackdrop: { position: "absolute", inset: 0, alignItems: "center", justifyContent: "center", padding: 24, backgroundColor: "rgba(4, 11, 24, 0.6)", zIndex: 50 },
+  paywallCard: { width: "100%", maxWidth: 360, padding: 22, borderRadius: 18, backgroundColor: palette.white },
+  paywallTitle: { color: palette.navy, fontSize: 18, fontWeight: "900", marginBottom: 10 },
+  paywallBody: { color: palette.ink, fontSize: 14, lineHeight: 21, marginBottom: 16 },
+  paywallButton: { minHeight: 48, alignItems: "center", justifyContent: "center", borderRadius: 14, backgroundColor: palette.orange },
+  paywallButtonText: { color: palette.white, fontSize: 13, fontWeight: "900" },
 });
