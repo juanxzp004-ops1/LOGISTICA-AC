@@ -9,10 +9,12 @@ import { SESClient, SendEmailCommand } from "@aws-sdk/client-ses";
 export async function sendEmail({ to, subject, text, html }: { to: string; subject: string; text: string; html?: string }): Promise<void> {
   const region = process.env.SES_REGION ?? "us-east-2";
   const from = process.env.SES_FROM_EMAIL;
-  const accessKeyId = process.env.AWS_ACCESS_KEY_ID;
-  const secretAccessKey = process.env.AWS_SECRET_ACCESS_KEY;
+  // Se usan nombres propios (SES_AWS_*) para no chocar con las credenciales
+  // que Amplify inyecta automáticamente en AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY.
+  const accessKeyId = process.env.SES_AWS_ACCESS_KEY_ID;
+  const secretAccessKey = process.env.SES_AWS_SECRET_ACCESS_KEY;
   if (!from || !accessKeyId || !secretAccessKey) {
-    throw new Error("Falta configurar SES (SES_FROM_EMAIL, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY).");
+    throw new Error("Falta configurar SES (SES_FROM_EMAIL, SES_AWS_ACCESS_KEY_ID, SES_AWS_SECRET_ACCESS_KEY).");
   }
 
   const client = new SESClient({ region, credentials: { accessKeyId, secretAccessKey } });

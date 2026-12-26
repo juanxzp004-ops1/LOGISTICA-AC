@@ -14,7 +14,7 @@ export default function OperatorWorkspace() {
   const [ownerName, setOwnerName] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  const [result, setResult] = useState<{ email: string; webUrl: string; emailSent: boolean; tempPassword?: string } | null>(null);
+  const [result, setResult] = useState<{ email: string; webUrl: string; emailSent: boolean; tempPassword?: string; emailError?: string } | null>(null);
   const [companies, setCompanies] = useState<CompanyRow[]>([]);
   const [events, setEvents] = useState<OnboardingEvent[]>([]);
   const [loading, setLoading] = useState(true);
@@ -92,7 +92,7 @@ export default function OperatorWorkspace() {
               {result.emailSent ? (
                 <>Se envió un correo con las credenciales de acceso a <b>{result.email}</b>.<br />Web de acceso: <b>{result.webUrl}</b></>
               ) : (
-                <>No se pudo enviar el correo. Entrega esta contraseña temporal a <b>{result.email}</b>:<br /><code>{result.tempPassword}</code></>
+                <>No se pudo enviar el correo. Entrega esta contraseña temporal a <b>{result.email}</b>:<br /><code>{result.tempPassword}</code>{result.emailError ? <><br /><small>Detalle: {result.emailError}</small></> : null}</>
               )}
             </div>
           )}

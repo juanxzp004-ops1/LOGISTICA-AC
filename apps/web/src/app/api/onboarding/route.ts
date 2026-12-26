@@ -90,10 +90,13 @@ export async function POST(request: NextRequest) {
 
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://logistica-ac.amplify.app";
   let emailSent = false;
+  let emailError = "";
   try {
     await sendWelcomeEmail(ownerEmail, siteUrl, ownerEmail, tempPassword);
     emailSent = true;
-  } catch { /* Si falla SES, se entrega la contraseña temporal como respaldo. */ }
+  } catch (error) {
+    emailError = error instanceof Error ? error.message : String(error);
+  }
 
   return NextResponse.json({
     message: emailSent
@@ -103,6 +106,6 @@ export async function POST(request: NextRequest) {
     email: ownerEmail,
     webUrl: siteUrl,
     emailSent,
-    ...(emailSent ? {} : { tempPassword }),
+    ...(emailSent ? {} : { tempPassword, emailError }),
   }, { status: 201 });
 }
