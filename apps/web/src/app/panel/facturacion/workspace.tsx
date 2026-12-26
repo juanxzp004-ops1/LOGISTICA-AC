@@ -1,18 +1,34 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import SignOutButton from "../sign-out-button";
 import type { SubscriptionRow } from "@/lib/subscriptions";
 import { premiumErrorMessage, type PremiumErrorCode } from "@/lib/premium";
 
+type WompiPlan = {
+  code: string;
+  name: string;
+  amountInCents: number;
+  description: string;
+  reference: string;
+  signatureIntegrity: string | null;
+};
+
 type WompiConfig = {
   publicKey: string;
   currency: string;
   companyId: string;
-  reference: string;
-  plans: { code: string; name: string; amountInCents: number; description: string }[];
+  plans: WompiPlan[];
 };
+
+type WompiCheckout = { open: (cb: (result: { transaction?: { id?: string; status?: string } }) => void) => void };
+
+declare global {
+  interface Window {
+    WidgetCheckout?: new (config: Record<string, unknown>) => WompiCheckout;
+  }
+}
 
 const FEATURES = [
   { key: "live_tracking", label: "Rastreo en tiempo real" },
@@ -21,6 +37,35 @@ const FEATURES = [
 ] as const;
 
 type FeatureKey = (typeof FEATURES)[number]["key"];
+
+const WOMPI_SCRIPT_URL = "https://checkout.wompi.co/widget.js";
+let wompiScriptPromise: Promise<void> | null = null;
+
+function loadWompiScript(): Promise<void> {
+  if (typeof window === "undefined") return Promise.resolve();
+  if (window.WidgetCheckout) return Promise.resolve();
+  if (wompiScriptPromise) return wompiScriptPromise;
+  wompiScriptPromise = new Promise<void>((resolve, reject) => {
+    const existing = document.querySelector(`script[src="${WOMPI_SCRIPT_URL}"]`);
+    const onLoad = () => resolve();
+    const onError = () => {
+      wompiScriptPromise = null;
+      reject(new Error("No se pudo cargar el widget de Wompi."));
+    };
+    if (existing) {
+      existing.addEventListener("load", onLoad, { once: true });
+      existing.addEventListener("error", onError, { once: true });
+      return;
+    }
+    const script = document.createElement("script");
+    script.src = WOMPI_SCRIPT_URL;
+    script.async = true;
+    script.onload = onLoad;
+    script.onerror = onError;
+    document.head.appendChild(script);
+  });
+  return wompiScriptPromise;
+}
 
 export default function FacturacionWorkspace({
   companyId,
@@ -38,6 +83,9 @@ export default function FacturacionWorkspace({
   const [extendBusy, setExtendBusy] = useState(false);
   const [extendMessage, setExtendMessage] = useState("");
   const [notice, setNotice] = useState<PremiumErrorCode | null>(null);
+  const [checkoutError, setCheckoutError] = useState("");
+  const [verifying, setVerifying] = useState(false);
+  const pollTimer = useRef<ReturnType<typeof setInterval> | null>(null);
 
   useEffect(() => {
     let mounted = true;
@@ -48,14 +96,69 @@ export default function FacturacionWorkspace({
     return () => { mounted = false; };
   }, []);
 
-  // Si no hay suscripción activa, mostrar el aviso SUBSCRIPTION_REQUIRED.
   useEffect(() => {
     const active = sub?.status === "active" && sub?.current_period_end && new Date(sub.current_period_end).getTime() > Date.now();
     setNotice(active ? null : "SUBSCRIPTION_REQUIRED");
   }, [sub]);
 
+  // Limpia el sondeo al desmontar.
+  useEffect(() => () => {
+    if (pollTimer.current) clearInterval(pollTimer.current);
+  }, []);
+
   const wompiConfigured = Boolean(wompi?.publicKey);
   const active = sub?.status === "active" && sub?.current_period_end && new Date(sub.current_period_end).getTime() > Date.now();
+
+  async function verifyPayment(manual = false) {
+    if (manual) setCheckoutError("");
+    setVerifying(true);
+    if (pollTimer.current) clearInterval(pollTimer.current);
+    let attempts = 0;
+    const maxAttempts = 20; // 20 * 3s = 60s
+    pollTimer.current = setInterval(async () => {
+      attempts++;
+      try {
+        const res = await fetch("/api/billing/subscription", { cache: "no-store" });
+        const data = await res.json().catch(() => ({}));
+        const next = data.subscription as SubscriptionRow | null;
+        setSub(next ?? null);
+        const nowActive = next?.status === "active" && next?.current_period_end && new Date(next.current_period_end).getTime() > Date.now();
+        if (nowActive) {
+          if (pollTimer.current) clearInterval(pollTimer.current);
+          setVerifying(false);
+          return;
+        }
+      } catch { /* reintentar */ }
+      if (attempts >= maxAttempts) {
+        if (pollTimer.current) clearInterval(pollTimer.current);
+        setVerifying(false);
+        setCheckoutError("No detectamos el pago todavía. Si ya pagaste, revisa tu correo y vuelve a pulsar 'Actualizar estado'.");
+      }
+    }, 3000);
+  }
+
+  async function pay(plan: WompiPlan) {
+    if (!wompi?.publicKey || !plan.signatureIntegrity) return;
+    setCheckoutError("");
+    try {
+      await loadWompiScript();
+      if (!window.WidgetCheckout) throw new Error("Widget no disponible");
+      const checkout = new window.WidgetCheckout({
+        currency: wompi.currency,
+        amountInCents: plan.amountInCents,
+        reference: plan.reference,
+        publicKey: wompi.publicKey,
+        signature: { integrity: plan.signatureIntegrity },
+        redirectUrl: window.location.href,
+      });
+      checkout.open(() => {
+        // Al cerrar/completar: NO marcar nada como activo; solo sondear.
+        void verifyPayment(false);
+      });
+    } catch {
+      setCheckoutError("No se pudo abrir el checkout. Inténtalo de nuevo.");
+    }
+  }
 
   async function extendSubscription(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -147,11 +250,18 @@ export default function FacturacionWorkspace({
                     <b>{plan.name}</b>
                     <p className="muted">{plan.description}</p>
                   </div>
-                  <button type="button" className="button" onClick={() => {/* El widget de Wompi se integra aquí con publicKey + reference */}}>
+                  <button type="button" className="button" onClick={() => void pay(plan)} disabled={verifying}>
                     Pagar {(plan.amountInCents / 100).toLocaleString("es-CO", { style: "currency", currency: "COP" })}
                   </button>
                 </div>
               ))}
+              {checkoutError && <p className="orders-message" role="status">{checkoutError}</p>}
+              {verifying && (
+                <p className="muted">Verificando pago… <button type="button" className="rp-link-btn" onClick={() => void verifyPayment(true)}>Actualizar estado</button></p>
+              )}
+              {!verifying && !checkoutError && (
+                <p className="muted"><button type="button" className="rp-link-btn" onClick={() => void verifyPayment(true)}>Actualizar estado</button></p>
+              )}
             </div>
           ) : (
             <div className="billing-soon">

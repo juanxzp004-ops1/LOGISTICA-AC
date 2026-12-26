@@ -1,6 +1,16 @@
 import { NextResponse } from "next/server";
 import { getSupabaseServerClient } from "@/lib/supabase-server";
 import { getCurrentUserCompanyId } from "@/lib/subscriptions";
+import { getWompiSettings, wompiIntegrity } from "@/lib/wompi";
+
+const PLANS = [
+  {
+    code: "pro",
+    name: "Plan Pro",
+    amountInCents: 5000000,
+    description: "Rastreo en tiempo real, notificaciones plus y enlace de destinatario.",
+  },
+];
 
 export async function GET() {
   const sessionDb = await getSupabaseServerClient();
@@ -10,18 +20,25 @@ export async function GET() {
   const companyId = await getCurrentUserCompanyId(user.id);
   if (!companyId) return NextResponse.json({ error: "Sin empresa." }, { status: 403 });
 
-  return NextResponse.json({
-    publicKey: process.env.NEXT_PUBLIC_WOMPI_PUBLIC_KEY ?? "",
-    currency: "COP",
-    companyId,
-    reference: `sub:${companyId}:pro`,
-    plans: [
-      {
-        code: "pro",
-        name: "Plan Pro",
-        amountInCents: 5000000,
-        description: "Rastreo en tiempo real, notificaciones plus y enlace de destinatario.",
-      },
-    ],
+  let settings = null;
+  try {
+    settings = await getWompiSettings();
+  } catch {
+    settings = null;
+  }
+
+  const publicKey = settings?.public_key ?? "";
+  const currency = "COP";
+  const plans = PLANS.map((plan) => {
+    const reference = `sub:${companyId}:${plan.code}`;
+    return {
+      ...plan,
+      reference,
+      signatureIntegrity: settings?.integrity_secret
+        ? wompiIntegrity(reference, plan.amountInCents, currency, settings.integrity_secret)
+        : null,
+    };
   });
+
+  return NextResponse.json({ publicKey, currency, companyId, plans });
 }
