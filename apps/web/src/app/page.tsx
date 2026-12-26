@@ -18,6 +18,7 @@ export default function HomePage() {
   const [invitedDisplayName, setInvitedDisplayName] = useState("");
   const [profile, setProfile] = useState<SignedInProfile | null>(null);
   const [invitationSetup, setInvitationSetup] = useState(false);
+  const [resetPassword, setResetPassword] = useState(false);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const authReturnStarted = useRef(false);
@@ -125,6 +126,12 @@ export default function HomePage() {
         const { error } = await supabase!.auth.setSession({ access_token: accessToken, refresh_token: refreshToken });
         if (error) { setMessage("No se pudo validar el enlace. Solicita una invitación nueva."); window.history.replaceState({}, document.title, "/"); return; }
       }
+      if (otpType === "recovery" && accessToken) {
+        window.history.replaceState({}, document.title, "/");
+        setResetPassword(true);
+        setBusy(false);
+        return;
+      }
       if (authReturn) {
         setBusy(true);
         const { data: { user: invitedUser } } = await supabase!.auth.getUser();
@@ -202,6 +209,28 @@ export default function HomePage() {
     setBusy(false);
   }
 
+  async function completeReset(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!supabase) return;
+    if (password.length < 6 || password !== passwordConfirmation) {
+      setMessage(password.length < 6 ? "La contraseña debe tener al menos seis caracteres." : "Las contraseñas no coinciden.");
+      return;
+    }
+    setBusy(true);
+    setMessage("");
+    const { error } = await supabase.auth.updateUser({ password });
+    if (error) { setMessage(error.message); setBusy(false); return; }
+    setResetPassword(false);
+    setPassword("");
+    setPasswordConfirmation("");
+    const { data: { user } } = await supabase.auth.getUser();
+    if (user) {
+      const allowed = await loadProfile(user.id);
+      if (allowed) router.replace("/panel");
+    }
+    setBusy(false);
+  }
+
   async function completeInvitation(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!supabase) return;
@@ -249,7 +278,21 @@ export default function HomePage() {
       </section>
 
       <section className="form-panel">
-        {invitationSetup ? (
+        {resetPassword ? (
+          <div className="card">
+            <p className="eyebrow">NUEVA CONTRASEÑA</p>
+            <h2>Establece tu contraseña</h2>
+            <p className="muted">Escribe y confirma tu nueva contraseña para completar la recuperación.</p>
+            <form onSubmit={completeReset} className="login-form">
+              <label htmlFor="reset-password">Nueva contraseña</label>
+              <input id="reset-password" type="password" autoComplete="new-password" required minLength={6} value={password} onChange={(event) => setPassword(event.target.value)} />
+              <label htmlFor="reset-password-confirm">Repite la contraseña</label>
+              <input id="reset-password-confirm" type="password" autoComplete="new-password" required minLength={6} value={passwordConfirmation} onChange={(event) => setPasswordConfirmation(event.target.value)} />
+              <button className="button" type="submit" disabled={busy}>{busy ? "Guardando…" : "Guardar nueva contraseña"}</button>
+            </form>
+            {message && <p className="message" role="status">{message}</p>}
+          </div>
+        ) : invitationSetup ? (
           <div className="card">
             <p className="eyebrow">ACTIVACIÓN DE CUENTA</p>
             <h2>Completa tu perfil</h2>
