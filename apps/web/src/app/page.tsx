@@ -26,6 +26,7 @@ export default function HomePage() {
   const [resendEmail, setResendEmail] = useState("");
   const [resendBusy, setResendBusy] = useState(false);
   const [resendMsg, setResendMsg] = useState("");
+  const [acceptedCompany, setAcceptedCompany] = useState("");
   const authReturnStarted = useRef(false);
   const supabase = getSupabaseBrowserClient();
   const router = useRouter();
@@ -242,19 +243,25 @@ export default function HomePage() {
     if (passwordError) { setMessage(passwordError.message); setBusy(false); return; }
     const { error: profileError } = await supabase.from("profiles").update({ display_name: invitedDisplayName.trim() }).eq("id", user.id);
     if (profileError) { setMessage(`No se pudo guardar el nombre en tu perfil: ${profileError.message}. La invitación aún no se ha aceptado; vuelve a intentarlo.`); setBusy(false); return; }
-    const { error: acceptError } = await (supabase as any).rpc("accept_my_company_invitation");
+    const { data: membershipId, error: acceptError } = await (supabase as any).rpc("accept_my_company_invitation");
     if (acceptError) {
       await supabase.auth.signOut();
       setMessage(acceptError.message || "La invitación no está vigente o no corresponde a este correo.");
       setInvitationSetup(false); setPassword(""); setPasswordConfirmation(""); setBusy(false); return;
     }
     await supabase.auth.refreshSession();
-    setInvitationSetup(false); setPassword(""); setPasswordConfirmation("");
-    const { data: refreshed } = await supabase.auth.getUser();
-    if (refreshed.user) {
-      const allowed = await loadProfile(refreshed.user.id);
-      if (allowed) router.replace("/panel");
+    let companyName = "";
+    if (membershipId) {
+      const { data: membership } = await supabase.from("company_memberships").select("company_id").eq("id", membershipId).maybeSingle();
+      if (membership?.company_id) {
+        const { data: company } = await supabase.from("companies").select("name").eq("id", membership.company_id).maybeSingle();
+        companyName = company?.name ?? "";
+      }
     }
+    setInvitationSetup(false);
+    setPassword("");
+    setPasswordConfirmation("");
+    setAcceptedCompany(companyName || "tu empresa");
     setBusy(false);
   }
 
@@ -289,7 +296,14 @@ export default function HomePage() {
       </section>
 
       <section className="form-panel">
-        {resetPassword ? (
+        {acceptedCompany ? (
+          <div className="card">
+            <span className="status-dot" />
+            <p className="eyebrow">INVITACIÓN ACEPTADA</p>
+            <h2>¡Bienvenido!</h2>
+            <p className="muted">Gracias por aceptar la invitación de {acceptedCompany}, ya puedes ingresar a la app móvil.</p>
+          </div>
+        ) : resetPassword ? (
           <div className="card">
             <p className="eyebrow">NUEVA CONTRASEÑA</p>
             <h2>Establece tu contraseña</h2>
