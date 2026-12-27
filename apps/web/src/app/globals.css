@@ -201,7 +201,7 @@ button, input { font: inherit; }
 .rp-brand { display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 8px; }
 .rp-brand-mark {
   width: 34px; height: 34px; border-radius: 10px;
-  background: #f7b500; color: #0c1e35; font-weight: 900;
+  background: var(--orange); color: #0c1e35; font-weight: 900;
   display: grid; place-items: center; font-size: 13px;
 }
 .rp-brand-name { color: #0c1e35; font-weight: 900; font-size: 15px; letter-spacing: .02em; }
@@ -210,7 +210,7 @@ button, input { font: inherit; }
 .rp-muted { color: var(--muted); font-size: 13px; }
 
 .rp-progress-track { height: 6px; border-radius: 999px; background: #eef1f5; overflow: hidden; margin-bottom: 6px; }
-.rp-progress-fill { height: 100%; border-radius: 999px; background: #f7b500; transition: width .35s ease; }
+.rp-progress-fill { height: 100%; border-radius: 999px; background: var(--orange); transition: width .35s ease; }
 .rp-step-label { text-align: center; color: #8a94a6; font-size: 12px; font-weight: 700; margin: 0 0 18px; }
 
 .rp-form { display: grid; gap: 12px; }
@@ -219,11 +219,11 @@ button, input { font: inherit; }
   width: 100%; height: 46px; border: 1px solid #d9dfe8; border-radius: 12px;
   padding: 0 14px; font-size: 15px; color: #0c1e35; background: #fff;
 }
-.rp-input:focus { outline: none; border-color: #f7b500; box-shadow: 0 0 0 3px rgba(247, 181, 0, .18); }
+.rp-input:focus { outline: none; border-color: var(--orange); box-shadow: 0 0 0 3px rgba(244, 119, 33, 0.18); }
 .rp-hint { color: var(--muted); font-size: 13px; margin: 0; text-align: center; }
 .rp-btn {
   display: flex; align-items: center; justify-content: center; width: 100%; height: 46px;
-  border: none; border-radius: 12px; background: #f7b500; color: #0c1e35;
+  border: none; border-radius: 12px; background: var(--orange); color: #0c1e35;
   font-weight: 800; font-size: 14px; cursor: pointer; text-decoration: none;
   transition: filter .15s ease, transform .05s ease;
 }
@@ -242,7 +242,7 @@ button, input { font: inherit; }
   width: 100%; height: 54px; text-align: center; font-size: 22px; font-weight: 800;
   border: 1px solid #d9dfe8; border-radius: 12px; color: #0c1e35; background: #fff;
 }
-.rp-otp-input:focus { outline: none; border-color: #f7b500; box-shadow: 0 0 0 3px rgba(247, 181, 0, .18); }
+.rp-otp-input:focus { outline: none; border-color: var(--orange); box-shadow: 0 0 0 3px rgba(244, 119, 33, 0.18); }
 .rp-timer { text-align: center; color: #8a94a6; font-size: 13px; margin: 0; }
 
 .rp-password-wrap { position: relative; }
@@ -255,7 +255,7 @@ button, input { font: inherit; }
 .rp-strength-track { height: 6px; border-radius: 999px; background: #eef1f5; overflow: hidden; }
 .rp-strength-fill { height: 100%; border-radius: 999px; transition: width .25s ease; }
 .rp-strength-low { background: #e53935; }
-.rp-strength-mid { background: #f7b500; }
+.rp-strength-mid { background: var(--orange); }
 .rp-strength-high { background: #22a06b; }
 .rp-strength-label { color: #8a94a6; font-size: 12px; margin: 0; }
 .rp-check-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
