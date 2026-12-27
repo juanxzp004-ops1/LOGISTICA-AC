@@ -22,6 +22,10 @@ export default function HomePage() {
   const [resetPassword, setResetPassword] = useState(false);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [showResend, setShowResend] = useState(false);
+  const [resendEmail, setResendEmail] = useState("");
+  const [resendBusy, setResendBusy] = useState(false);
+  const [resendMsg, setResendMsg] = useState("");
   const authReturnStarted = useRef(false);
   const supabase = getSupabaseBrowserClient();
   const router = useRouter();
@@ -254,6 +258,27 @@ export default function HomePage() {
     setBusy(false);
   }
 
+  async function requestResend(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setResendBusy(true);
+    setResendMsg("");
+    try {
+      const response = await fetch("/api/invitations/request-resend", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: resendEmail }),
+      });
+      const payload = await response.json();
+      if (!response.ok) { setResendMsg(payload.error || "No se pudo reenviar la invitación."); setResendBusy(false); return; }
+      setResendMsg(payload.message || "Invitación reenviada.");
+      setShowResend(false);
+      setResendEmail("");
+    } catch {
+      setResendMsg("No se pudo conectar con el servidor. Inténtalo de nuevo.");
+    }
+    setResendBusy(false);
+  }
+
   return (
     <main className="page-shell">
       <section className="brand-panel" aria-label="Identidad LOGÍSTICA A&C">
@@ -305,19 +330,37 @@ export default function HomePage() {
           </div>
         ) : (
           <div className="card">
-            <p className="eyebrow">PORTAL EMPRESARIAL</p>
-            <h2>Iniciar sesión</h2>
-            <p className="muted">Ingresa con la cuenta empresarial creada por LOGÍSTICA A&amp;C.</p>
-            <form onSubmit={signIn} className="login-form">
-              <label htmlFor="email">Correo electrónico</label>
-              <input id="email" type="email" autoComplete="username" required value={email} onChange={(event) => setEmail(event.target.value)} />
-              <label htmlFor="password">Contraseña</label>
-              <input id="password" type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} />
-              <button className="button" type="submit" disabled={busy}>{busy ? "Verificando…" : "Entrar a la plataforma"}</button>
-            </form>
-            <Link href="/recuperar" className="forgot-link">¿Olvidaste tu contraseña?</Link>
-            {message && <p className="message" role="status">{message}</p>}
-            {!supabase && <p className="setup-note">Para conectar este formulario a Supabase, configura la URL y la clave pública del proyecto. No se guardan claves dentro del código.</p>}
+            {showResend ? (
+              <>
+                <p className="eyebrow">REENVÍO DE INVITACIÓN</p>
+                <h2>Reenviar invitación</h2>
+                <p className="muted">Si el enlace de tu invitación venció o ya se usó, escribe tu correo y te reenviamos un enlace nuevo.</p>
+                <form onSubmit={requestResend} className="login-form">
+                  <label htmlFor="resend-email">Correo de tu invitación</label>
+                  <input id="resend-email" type="email" autoComplete="email" required value={resendEmail} onChange={(event) => setResendEmail(event.target.value)} />
+                  <button className="button" type="submit" disabled={resendBusy}>{resendBusy ? "Reenviando…" : "Reenviar invitación"}</button>
+                  <button type="button" className="button secondary" onClick={() => { setShowResend(false); setResendMsg(""); }}>Volver a iniciar sesión</button>
+                </form>
+                {resendMsg && <p className="message" role="status">{resendMsg}</p>}
+              </>
+            ) : (
+              <>
+                <p className="eyebrow">PORTAL EMPRESARIAL</p>
+                <h2>Iniciar sesión</h2>
+                <p className="muted">Ingresa con la cuenta empresarial creada por LOGÍSTICA A&amp;C.</p>
+                <form onSubmit={signIn} className="login-form">
+                  <label htmlFor="email">Correo electrónico</label>
+                  <input id="email" type="email" autoComplete="username" required value={email} onChange={(event) => setEmail(event.target.value)} />
+                  <label htmlFor="password">Contraseña</label>
+                  <input id="password" type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} />
+                  <button className="button" type="submit" disabled={busy}>{busy ? "Verificando…" : "Entrar a la plataforma"}</button>
+                </form>
+                <Link href="/recuperar" className="forgot-link">¿Olvidaste tu contraseña?</Link>
+                <button type="button" className="forgot-link" onClick={() => setShowResend(true)}>¿No llegó tu invitación? Solicita reenvío</button>
+                {message && <p className="message" role="status">{message}</p>}
+                {!supabase && <p className="setup-note">Para conectar este formulario a Supabase, configura la URL y la clave pública del proyecto. No se guardan claves dentro del código.</p>}
+              </>
+            )}
           </div>
         )}
         <p className="footer-note">Acceso protegido por Supabase Auth y las políticas RLS de la base de datos.</p>

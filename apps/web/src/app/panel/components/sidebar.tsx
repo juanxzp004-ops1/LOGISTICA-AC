@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { LayoutDashboard, Package, Users, Building2, Wallet, BarChart3, ShieldCheck, Bell, LogOut, Menu, X } from "lucide-react";
@@ -19,8 +19,16 @@ const NAV = [
 
 export default function Sidebar({
   unreadCount = 0,
+  notificationsContent,
+  profileContent,
+  openMenu,
+  onToggleMenu,
 }: {
   unreadCount?: number;
+  notificationsContent?: ReactNode;
+  profileContent?: ReactNode;
+  openMenu?: string | null;
+  onToggleMenu?: (key: "notifications" | "profile") => void;
 }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -101,19 +109,57 @@ export default function Sidebar({
         </nav>
 
         <div className="d-sidebar-foot">
-          <div className="d-sidebar-link d-sidebar-notif" aria-label={`Notificaciones${unreadCount ? ` (${unreadCount} sin leer)` : ""}`}>
-            <Bell size={18} aria-hidden="true" />
-            <span className="d-sidebar-link-text">Notificaciones</span>
-            {unreadCount > 0 && <span className="d-notif-badge">{unreadCount}</span>}
-          </div>
-
-          <div className="d-sidebar-profile">
-            <span className="d-avatar">{getInitials(profile.name)}</span>
-            <div className="d-sidebar-profile-text">
-              <span className="d-sidebar-profile-name">{profile.name}</span>
-              <span className="d-sidebar-profile-role">{profile.role}{profile.company ? ` · ${profile.company}` : ""}</span>
+          {onToggleMenu && notificationsContent !== undefined ? (
+            <div className="d-menu-wrap d-sidebar-menu">
+              <button
+                type="button"
+                className="d-sidebar-link"
+                onClick={() => onToggleMenu("notifications")}
+                aria-haspopup="true"
+                aria-expanded={openMenu === "notifications"}
+                aria-label={`Notificaciones${unreadCount ? ` (${unreadCount} sin leer)` : ""}`}
+              >
+                <Bell size={18} aria-hidden="true" />
+                <span className="d-sidebar-link-text">Notificaciones</span>
+                {unreadCount > 0 && <span className="d-notif-badge">{unreadCount}</span>}
+              </button>
+              {openMenu === "notifications" && notificationsContent}
             </div>
-          </div>
+          ) : (
+            <div className="d-sidebar-link d-sidebar-notif" aria-label={`Notificaciones${unreadCount ? ` (${unreadCount} sin leer)` : ""}`}>
+              <Bell size={18} aria-hidden="true" />
+              <span className="d-sidebar-link-text">Notificaciones</span>
+              {unreadCount > 0 && <span className="d-notif-badge">{unreadCount}</span>}
+            </div>
+          )}
+
+          {onToggleMenu && profileContent !== undefined ? (
+            <div className="d-menu-wrap d-sidebar-menu">
+              <button
+                type="button"
+                className="d-sidebar-link"
+                onClick={() => onToggleMenu("profile")}
+                aria-haspopup="true"
+                aria-expanded={openMenu === "profile"}
+                aria-label="Abrir menú de usuario"
+              >
+                <span className="d-avatar">{getInitials(profile.name)}</span>
+                <span className="d-sidebar-profile-text">
+                  <span className="d-sidebar-profile-name">{profile.name}</span>
+                  <span className="d-sidebar-profile-role">{profile.role}{profile.company ? ` · ${profile.company}` : ""}</span>
+                </span>
+              </button>
+              {openMenu === "profile" && profileContent}
+            </div>
+          ) : (
+            <div className="d-sidebar-profile">
+              <span className="d-avatar">{getInitials(profile.name)}</span>
+              <div className="d-sidebar-profile-text">
+                <span className="d-sidebar-profile-name">{profile.name}</span>
+                <span className="d-sidebar-profile-role">{profile.role}{profile.company ? ` · ${profile.company}` : ""}</span>
+              </div>
+            </div>
+          )}
 
           <ThemeToggle />
 

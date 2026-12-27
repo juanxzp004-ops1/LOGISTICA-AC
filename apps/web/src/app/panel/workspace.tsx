@@ -8,13 +8,11 @@ import {
   Activity,
   AlertCircle,
   AlertTriangle,
-  Bell,
   Bike,
   Building2,
   Calendar,
   CheckCheck,
   CheckCircle2,
-  ChevronDown,
   ChevronRight,
   CircleAlert,
   Clock,
@@ -44,7 +42,6 @@ import { getSupabaseBrowserClient } from "@/lib/supabase";
 import VolumeChart from "./components/volume-chart";
 import UpgradeBanner from "./components/upgrade-banner";
 import Sidebar from "./components/sidebar";
-import ThemeToggle from "./components/theme-toggle";
 import { CHART_SLOTS, formatNumber, formatCurrency, formatDateTime, formatAgo, formatRelative, formatMMSS, escapeHtml, normalizeCity, type Metrics } from "./dashboard-utils";
 
 /* ============================================================
@@ -1615,114 +1612,80 @@ export default function DashboardWorkspace({ companyId, companyName, actorName, 
       data-last-map-sync={lastMapSyncAt ?? ""}
       data-last-orders-sync={lastOrdersSyncAt ?? ""}
     >
-      <Sidebar unreadCount={unreadNotifications.length} />
-
-      <div className="d-topbar">
-          <div className="d-header-actions">
-            <div className="d-menu-wrap" data-d-menu="notifications">
-              <button
-                type="button"
-                className="d-icon-btn"
-                aria-label={`Notificaciones${unreadNotifications.length ? ` (${unreadNotifications.length} sin leer)` : ""}`}
-                aria-haspopup="true"
-                aria-expanded={openMenu === "notifications"}
-                onClick={() => setOpenMenu((current) => current === "notifications" ? null : "notifications")}
-              >
-                <Bell size={19} aria-hidden="true" />
-                {unreadNotifications.length > 0 && <span className="d-notif-badge">{unreadNotifications.length}</span>}
+      <Sidebar
+        unreadCount={unreadNotifications.length}
+        openMenu={openMenu}
+        onToggleMenu={(key) => setOpenMenu((current) => (current === key ? null : key))}
+        notificationsContent={
+          <div className="d-popover d-popover-notif" role="region" aria-label="Notificaciones">
+            <div className="d-popover-head">
+              <div>
+                <p className="d-popover-title">Notificaciones</p>
+                <p className="d-popover-sub">{unreadNotifications.length ? `${unreadNotifications.length} sin leer` : "Todo al día"}</p>
+              </div>
+              <button type="button" className="d-popover-close" aria-label="Cerrar notificaciones" onClick={() => setOpenMenu(null)}>
+                <X size={16} aria-hidden="true" />
               </button>
-              {openMenu === "notifications" && (
-                <div className="d-popover d-popover-notif" role="region" aria-label="Notificaciones">
-                  <div className="d-popover-head">
-                    <div>
-                      <p className="d-popover-title">Notificaciones</p>
-                      <p className="d-popover-sub">{unreadNotifications.length ? `${unreadNotifications.length} sin leer` : "Todo al día"}</p>
-                    </div>
-                    <button type="button" className="d-popover-close" aria-label="Cerrar notificaciones" onClick={() => setOpenMenu(null)}>
-                      <X size={16} aria-hidden="true" />
-                    </button>
-                  </div>
-                  <div className="d-notif-list">
-                    {notifications.length === 0 && <p className="d-notif-empty">No hay notificaciones.</p>}
-                    {notifications.map((item) => {
-                      const Icon = item.icon;
-                      const isRead = readNotifs.has(item.id);
-                      return (
-                        <button
-                          key={item.id}
-                          type="button"
-                          className={`d-notif-item ${isRead ? "is-read" : ""}`}
-                          onClick={() => openNotification(item)}
-                        >
-                          <span className={`d-notif-icon is-${item.tone}`}><Icon size={16} aria-hidden="true" /></span>
-                          <span className="d-notif-body">
-                            <span className="d-notif-title-row">
-                              <span className="d-notif-title">{item.title}</span>
-                              {!isRead && <span className="d-unread-dot" aria-hidden="true" />}
-                            </span>
-                            <span className="d-notif-text">{item.body}</span>
-                            <span className="d-notif-time">{item.timestamp ? formatRelative(Math.max(0, nowMs - item.timestamp)) : item.hint}</span>
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                  <div className="d-popover-foot">
-                    <button type="button" className="d-mark-all" onClick={markAllNotificationsRead}>
-                      <CheckCheck size={15} aria-hidden="true" /> Marcar todas como leídas
-                    </button>
-                  </div>
-                </div>
-              )}
             </div>
-
-            <div className="d-menu-wrap" data-d-menu="profile">
-              <button
-                type="button"
-                className="d-profile-btn"
-                aria-label="Abrir menú de usuario"
-                aria-haspopup="true"
-                aria-expanded={openMenu === "profile"}
-                onClick={() => setOpenMenu((current) => current === "profile" ? null : "profile")}
-              >
-                <span className="d-avatar">{getInitials(actor.displayName)}</span>
-                <span className="d-profile-meta">
-                  <span className="d-profile-name">{actor.displayName}</span>
-                  <span className="d-profile-role">{actor.role === "owner" ? "Propietario" : "Administrador"} · {companyDisplayName}</span>
-                </span>
-                <ChevronDown size={14} aria-hidden="true" className="d-profile-chevron" />
+            <div className="d-notif-list">
+              {notifications.length === 0 && <p className="d-notif-empty">No hay notificaciones.</p>}
+              {notifications.map((item) => {
+                const Icon = item.icon;
+                const isRead = readNotifs.has(item.id);
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className={`d-notif-item ${isRead ? "is-read" : ""}`}
+                    onClick={() => openNotification(item)}
+                  >
+                    <span className={`d-notif-icon is-${item.tone}`}><Icon size={16} aria-hidden="true" /></span>
+                    <span className="d-notif-body">
+                      <span className="d-notif-title-row">
+                        <span className="d-notif-title">{item.title}</span>
+                        {!isRead && <span className="d-unread-dot" aria-hidden="true" />}
+                      </span>
+                      <span className="d-notif-text">{item.body}</span>
+                      <span className="d-notif-time">{item.timestamp ? formatRelative(Math.max(0, nowMs - item.timestamp)) : item.hint}</span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+            <div className="d-popover-foot">
+              <button type="button" className="d-mark-all" onClick={markAllNotificationsRead}>
+                <CheckCheck size={15} aria-hidden="true" /> Marcar todas como leídas
               </button>
-              {openMenu === "profile" && (
-                <div className="d-popover d-popover-profile" role="region" aria-label="Menú de usuario">
-                  <div className="d-profile-head">
-                    <span className="d-avatar d-avatar-lg">{getInitials(actor.displayName)}</span>
-                    <div className="d-profile-head-text">
-                      <p className="d-detail-name">{actor.displayName}</p>
-                      <p className="d-detail-sub">{actor.email || "Correo no disponible"}</p>
-                    </div>
-                  </div>
-                  <div className="d-menu-list">
-                    <button type="button" className="d-menu-item" onClick={openProfileModal}>
-                      <User size={16} aria-hidden="true" /> Mi perfil
-                    </button>
-                    <button type="button" className="d-menu-item" onClick={openPreferencesModal}>
-                      <Settings size={16} aria-hidden="true" /> Preferencias
-                    </button>
-                    <Link href="/panel/gestion" className="d-menu-item" onClick={() => setOpenMenu(null)}>
-                      <Building2 size={16} aria-hidden="true" /> Equipo &amp; Gestión
-                    </Link>
-                    <button type="button" className="d-menu-item is-danger" onClick={openLogoutModal}>
-                      <LogOut size={16} aria-hidden="true" /> Cerrar sesión
-                    </button>
-                  </div>
-                  <div className="d-menu-foot">Rol: <strong>{actor.role === "owner" ? "Propietario" : "Administrador"}</strong></div>
-                </div>
-              )}
             </div>
-
-            <ThemeToggle compact />
           </div>
-      </div>
+        }
+        profileContent={
+          <div className="d-popover d-popover-profile" role="region" aria-label="Menú de usuario">
+            <div className="d-profile-head">
+              <span className="d-avatar d-avatar-lg">{getInitials(actor.displayName)}</span>
+              <div className="d-profile-head-text">
+                <p className="d-detail-name">{actor.displayName}</p>
+                <p className="d-detail-sub">{actor.email || "Correo no disponible"}</p>
+              </div>
+            </div>
+            <div className="d-menu-list">
+              <button type="button" className="d-menu-item" onClick={openProfileModal}>
+                <User size={16} aria-hidden="true" /> Mi perfil
+              </button>
+              <button type="button" className="d-menu-item" onClick={openPreferencesModal}>
+                <Settings size={16} aria-hidden="true" /> Preferencias
+              </button>
+              <Link href="/panel/gestion" className="d-menu-item" onClick={() => setOpenMenu(null)}>
+                <Building2 size={16} aria-hidden="true" /> Equipo &amp; Gestión
+              </Link>
+              <button type="button" className="d-menu-item is-danger" onClick={openLogoutModal}>
+                <LogOut size={16} aria-hidden="true" /> Cerrar sesión
+              </button>
+            </div>
+            <div className="d-menu-foot">Rol: <strong>{actor.role === "owner" ? "Propietario" : "Administrador"}</strong></div>
+          </div>
+        }
+      />
 
       <main className="d-main">
         {showUpgrade && <UpgradeBanner onClose={() => setShowUpgrade(false)} />}

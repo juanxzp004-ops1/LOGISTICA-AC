@@ -1,8 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import type { Database } from "@logistica-ac/shared";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { getSupabaseServerClient } from "@/lib/supabase-server";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
+import { deliverInvitationEmail } from "@/lib/invitations";
 
 type Role = "owner" | "admin" | "courier";
 type Actor = { userId: string; email: string | null; companyId: string; role: Role; db: SupabaseClient<any> };
@@ -22,33 +22,6 @@ async function getActor(): Promise<{ actor?: Actor; response?: NextResponse }> {
     return { response: NextResponse.json({ error: "No tienes permisos administrativos en una empresa activa." }, { status: 403 }) };
   }
   return { actor: { userId: user.id, email: user.email ?? null, companyId: membership.company_id, role: membership.role, db } };
-}
-
-/**
- * Envía (o reenvía) el enlace de invitación por correo usando el cliente
- * administrativo de Supabase Auth. Si la cuenta ya existe se usa un enlace
- * de acceso (OTP) con redirección al panel; si no existe se crea y se invita.
- */
-async function deliverInvitationEmail(email: string): Promise<void> {
-  const admin = getSupabaseAdminClient();
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://logistica-ac.amplify.app";
-  let existing = false;
-  for (let page = 1; ; page++) {
-    const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 1000 });
-    if (error) throw error;
-    if (data.users.some((user) => user.email?.toLowerCase() === email)) { existing = true; break; }
-    if (data.users.length < 1000) break;
-  }
-  if (existing) {
-    const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-    const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
-    const publicAuth = createClient<Database>(url, anon, { auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false } });
-    const { error } = await publicAuth.auth.signInWithOtp({ email, options: { emailRedirectTo: siteUrl, shouldCreateUser: false } });
-    if (error) throw error;
-  } else {
-    const { error } = await admin.auth.admin.inviteUserByEmail(email, { redirectTo: siteUrl, data: { logistica_invitation_setup: true } });
-    if (error) throw error;
-  }
 }
 
 function safeOrigin(request: NextRequest) {
