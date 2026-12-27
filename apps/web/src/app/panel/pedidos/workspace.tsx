@@ -6,6 +6,7 @@ import type { Database } from "@logistica-ac/shared";
 import { getSupabaseBrowserClient } from "@/lib/supabase";
 import SignOutButton from "../sign-out-button";
 import CitySelect from "./city-select";
+import StatePill, { orderDisplayState, type DisplayState } from "./components/state-pill";
 
 type Order = Database["public"]["Tables"]["business_orders"]["Row"];
 type Courier = { id: string; name: string };
@@ -15,30 +16,6 @@ type Form = { customer_name: string; customer_phone: string; address: string; ne
 const empty: Form = { customer_name: "", customer_phone: "", address: "", neighborhood: "", city: "", delivery_instructions: "", description: "", amount_to_collect: "0", payment_method: "not_applicable", payment_status: "not_applicable" };
 const states: Record<string, string> = { pending: "Pendiente", picked_up: "Recogido", in_transit: "En camino", delivered: "Entregado", not_delivered: "No entregado", cancelled: "Cancelado" };
 
-type DisplayState = { key: string; label: string };
-
-// Estado visible de un pedido: separa "pendiente" en dos sub-estados según
-// si ya tiene domiciliario asignado, y devuelve la clave de color del pin.
-function orderDisplayState(status: string, assigned: boolean): DisplayState {
-  if (status === "pending") {
-    return assigned
-      ? { key: "assigned_pending", label: "Pendiente de recoger" }
-      : { key: "unassigned", label: "Asignar domiciliario" };
-  }
-  const byStatus: Record<string, DisplayState> = {
-    picked_up: { key: "picked_up", label: "Recogido" },
-    in_transit: { key: "in_transit", label: "En camino" },
-    delivered: { key: "delivered", label: "Entregado" },
-    not_delivered: { key: "not_delivered", label: "No entregado" },
-    cancelled: { key: "cancelled", label: "Cancelado" },
-  };
-  return byStatus[status] ?? { key: "pending", label: status };
-}
-
-function StatePill({ status, assigned }: { status: string; assigned: boolean }) {
-  const display = orderDisplayState(status, assigned);
-  return <span className={`state-pill state-${display.key}`}>{display.label}</span>;
-}
 const eventLabels: Record<string, string> = { created: "Pedido creado", edited: "Pedido editado", assigned: "Domiciliario asignado", reassigned: "Domiciliario reasignado", unassigned: "Domiciliario desasignado", status_changed: "Cambio de estado", cancelled: "Pedido cancelado" };
 const reasonLabels: Record<Database["public"]["Enums"]["non_delivery_reason"], string> = { customer_unresponsive: "Cliente no responde", customer_absent: "Cliente ausente", wrong_address: "Dirección incorrecta", customer_rejected: "Cliente rechaza el pedido", product_issue: "Problemas con el producto", other: "Otro" };
 const unassignmentReasons: Record<string, string> = { reassigned: "Reasignación administrativa", courier_deactivated: "Desactivación del domiciliario" };
