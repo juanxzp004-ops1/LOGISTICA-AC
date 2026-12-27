@@ -220,8 +220,8 @@ export default function FacturacionWorkspace({
           <h2>Plan actual</h2>
           <div className="billing-summary">
             <div className="billing-plan-row">
-              <span className="billing-plan-name">{sub?.plan_code === "pro" ? "Plan Pro" : sub?.plan_code === "basic" ? "Plan Básico" : "Plan Gratis"}</span>
-              <span className={`clients-status ${active ? "is-active" : "is-suspended"}`}>{active ? "Activa" : "Inactiva"}</span>
+              <span className={`plan-badge plan-badge-${sub?.plan_code === "pro" ? "pro" : sub?.plan_code === "basic" ? "basic" : "free"}`}>{sub?.plan_code === "pro" ? "Plan Pro" : sub?.plan_code === "basic" ? "Plan Básico" : "Plan Gratis"}</span>
+              <span className={`sub-state sub-state-${sub?.status ?? "expired"}`}>{sub?.status === "trialing" ? "Prueba" : sub?.status === "active" ? "Activa" : sub?.status === "past_due" ? "Por renovar" : "Vencida"}</span>
             </div>
             <p className="muted">Vencimiento: {sub?.current_period_end ? new Date(sub.current_period_end).toLocaleDateString("es-CO") : "—"}</p>
             <div className="billing-chips">

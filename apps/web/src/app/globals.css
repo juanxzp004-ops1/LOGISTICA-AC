@@ -324,6 +324,17 @@ button, input { font: inherit; }
 .d-upgrade-text a:hover { text-decoration: underline; }
 .d-upgrade-close { background: none; border: none; color: #9b4310; font-size: 20px; cursor: pointer; padding: 0 4px; }
 
+/* Tokens unificados de badges: planes y estados de suscripción */
+.plan-badge { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+.plan-badge-free { background: #eef1f5; color: #5b6472; }
+.plan-badge-basic { background: #e8f0fe; color: #1a56c4; }
+.plan-badge-pro { background: #fff3e0; color: #b45309; }
+.sub-state { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+.sub-state-trialing { background: #e8f0fe; color: #1a56c4; }
+.sub-state-active { background: #e6f6ee; color: #16794c; }
+.sub-state-past_due { background: #fff3e0; color: #b45309; }
+.sub-state-expired { background: #fdecea; color: #c62828; }
+
 .operator-inline { display: flex; gap: 10px; margin: 14px 0; flex-wrap: wrap; }
 .operator-inline input {
   flex: 1 1 240px; height: 44px; border: 1px solid var(--line); border-radius: 10px;
