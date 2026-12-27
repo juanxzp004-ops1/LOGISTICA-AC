@@ -44,6 +44,8 @@ import {
 import { getSupabaseBrowserClient } from "@/lib/supabase";
 import VolumeChart from "./components/volume-chart";
 import UpgradeBanner from "./components/upgrade-banner";
+import Sidebar from "./components/sidebar";
+import ThemeToggle from "./components/theme-toggle";
 import { CHART_SLOTS, formatNumber, formatCompact, formatCurrency, formatDateTime, formatAgo, formatRelative, formatMMSS, escapeHtml, normalizeCity, type Metrics } from "./dashboard-utils";
 
 /* ============================================================
@@ -1614,26 +1616,16 @@ export default function DashboardWorkspace({ companyId, companyName, actorName, 
       data-last-map-sync={lastMapSyncAt ?? ""}
       data-last-orders-sync={lastOrdersSyncAt ?? ""}
     >
-      <header className="d-header">
-        <div className="d-header-inner">
-          <Link href="/panel" className="d-brand" aria-label="LOGÍSTICA A&C — Dashboard">
-            <span className="d-brand-mark">A&amp;C</span>
-            <span>
-              <span className="d-brand-title">LOGÍSTICA A&amp;C</span>
-              <span className="d-brand-tag">CONEXIÓN EXACTA, ENTREGA PERFECTA</span>
-            </span>
-          </Link>
+      <Sidebar
+        actorName={actor.displayName}
+        actorRole={actor.role}
+        companyName={companyDisplayName}
+        unreadCount={unreadNotifications.length}
+        onSignOut={openLogoutModal}
+        onOpenNotifications={() => setOpenMenu((current) => (current === "notifications" ? null : "notifications"))}
+      />
 
-          <nav className="d-nav" aria-label="Navegación principal">
-            <Link href="/panel" className="d-nav-link is-active" aria-current="page">Dashboard</Link>
-            <Link href="/panel/pedidos" className="d-nav-link">Pedidos</Link>
-            <Link href="/panel/gestion" className="d-nav-link">Equipo &amp; Gestión</Link>
-            <Link href="/panel/clientes" className="d-nav-link">Clientes</Link>
-            <Link href="/panel/facturacion" className="d-nav-link">Facturación</Link>
-            <Link href="/panel/reportes" className="d-nav-link">Reportes</Link>
-            <Link href="/panel/operador" className="d-nav-link">Operador</Link>
-          </nav>
-
+      <div className="d-topbar">
           <div className="d-header-actions">
             <div className="d-menu-wrap" data-d-menu="notifications">
               <button
@@ -1692,8 +1684,6 @@ export default function DashboardWorkspace({ companyId, companyName, actorName, 
               )}
             </div>
 
-            <span className="d-header-divider" aria-hidden="true" />
-
             <div className="d-menu-wrap" data-d-menu="profile">
               <button
                 type="button"
@@ -1738,40 +1728,9 @@ export default function DashboardWorkspace({ companyId, companyName, actorName, 
               )}
             </div>
 
-            <button type="button" className="d-logout-btn" onClick={openLogoutModal} aria-label="Cerrar sesión">
-              <LogOut size={15} aria-hidden="true" />
-              <span className="d-logout-text">Cerrar sesión</span>
-            </button>
-
-            <button
-              type="button"
-              className="d-mobile-btn"
-              data-d-menu="mobile"
-              aria-label={openMenu === "mobile" ? "Cerrar menú" : "Abrir menú"}
-              aria-expanded={openMenu === "mobile"}
-              onClick={() => setOpenMenu((current) => current === "mobile" ? null : "mobile")}
-            >
-              {openMenu === "mobile" ? <X size={20} aria-hidden="true" /> : <Menu size={20} aria-hidden="true" />}
-            </button>
+            <ThemeToggle compact />
           </div>
-        </div>
-
-        {openMenu === "mobile" && (
-          <div className="d-mobile-menu" data-d-menu="mobile">
-            <nav className="d-mobile-nav" aria-label="Navegación móvil">
-              <Link href="/panel" className="d-mobile-link is-active" aria-current="page" onClick={() => setOpenMenu(null)}>Dashboard</Link>
-              <Link href="/panel/pedidos" className="d-mobile-link" onClick={() => setOpenMenu(null)}>Pedidos</Link>
-              <Link href="/panel/gestion" className="d-mobile-link" onClick={() => setOpenMenu(null)}>Equipo &amp; Gestión</Link>
-              <Link href="/panel/clientes" className="d-mobile-link" onClick={() => setOpenMenu(null)}>Clientes</Link>
-              <Link href="/panel/reportes" className="d-mobile-link" onClick={() => setOpenMenu(null)}>Reportes</Link>
-              <Link href="/panel/operador" className="d-mobile-link" onClick={() => setOpenMenu(null)}>Operador</Link>
-            </nav>
-            <p className="d-mobile-session">
-              Sesión de <strong>{actor.displayName}</strong> · {companyDisplayName}
-            </p>
-          </div>
-        )}
-      </header>
+      </div>
 
       <main className="d-main">
         {showUpgrade && <UpgradeBanner onClose={() => setShowUpgrade(false)} />}

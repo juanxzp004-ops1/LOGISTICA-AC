@@ -335,6 +335,73 @@ button, input { font: inherit; }
 .sub-state-past_due { background: #fff3e0; color: #b45309; }
 .sub-state-expired { background: #fdecea; color: #c62828; }
 
+/* ===== Sidebar + tema (Dashboard) ===== */
+.d-sidebar {
+  position: fixed; inset: 0 auto 0 0; z-index: 60;
+  width: 264px; display: flex; flex-direction: column;
+  background: #0b192c; color: #cbd5e1;
+  border-right: 1px solid rgba(255, 255, 255, 0.06);
+  transition: width 0.2s ease, transform 0.2s ease;
+}
+.d-sidebar.is-collapsed { width: 68px; }
+.d-sidebar-head { padding: 18px 16px 12px; }
+.d-sidebar .d-brand { display: flex; align-items: center; gap: 10px; color: #fff; text-decoration: none; }
+.d-sidebar-brand-text { display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
+.d-sidebar.is-collapsed .d-sidebar-brand-text { display: none; }
+.d-sidebar-nav { flex: 1; display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; overflow-y: auto; }
+.d-sidebar-link {
+  display: flex; align-items: center; gap: 12px;
+  padding: 10px 12px; border: none; border-radius: 10px;
+  background: none; color: #cbd5e1; text-decoration: none;
+  font-size: 14px; font-weight: 600; text-align: left; cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.d-sidebar-link:hover { background: rgba(255, 255, 255, 0.06); color: #fff; }
+.d-sidebar-link.is-active { background: var(--orange, #f47721); color: #fff; }
+.d-sidebar-link-text { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.d-sidebar.is-collapsed .d-sidebar-link-text { display: none; }
+.d-sidebar-foot { padding: 10px; border-top: 1px solid rgba(255, 255, 255, 0.06); display: flex; flex-direction: column; gap: 6px; }
+.d-sidebar-profile { display: flex; align-items: center; gap: 10px; padding: 8px 12px; }
+.d-sidebar.is-collapsed .d-sidebar-profile-text { display: none; }
+.d-sidebar-profile-text { display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
+.d-sidebar-profile-name { color: #fff; font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.d-sidebar-profile-role { color: #94a3b8; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.d-sidebar-link.is-signout { color: #fca5a5; }
+.d-sidebar-link.is-signout:hover { background: rgba(220, 38, 38, 0.16); color: #fecaca; }
+.d-sidebar-toggle {
+  position: fixed; top: 12px; left: 12px; z-index: 70;
+  display: none; align-items: center; justify-content: center;
+  width: 40px; height: 40px; border: 1px solid var(--line, #e2e8f0); border-radius: 10px;
+  background: #fff; color: #0f172a; cursor: pointer;
+}
+.d-sidebar-backdrop { position: fixed; inset: 0; z-index: 55; background: rgba(2, 6, 23, 0.5); }
+.d-shell { margin-left: 264px; }
+.d-topbar { position: fixed; top: 0; right: 0; z-index: 45; padding: 12px 16px; display: flex; align-items: center; gap: 8px; }
+.d-theme-btn {
+  display: flex; align-items: center; gap: 12px; width: 100%;
+  padding: 10px 12px; border: none; border-radius: 10px;
+  background: none; color: #cbd5e1; font-size: 14px; font-weight: 600; cursor: pointer;
+}
+.d-theme-btn:hover { background: rgba(255, 255, 255, 0.06); color: #fff; }
+
+/* Modo oscuro (sobreescribe los tokens del dashboard) */
+[data-theme="dark"] .d-shell {
+  --d-navy: #0b1120;
+  --d-brand-soft: #1e293b;
+  --d-ink: #e5e7eb;
+  --d-muted: #94a3b8;
+  --d-line: #1e293b;
+  background: #0b1120;
+  color: #e5e7eb;
+}
+
+@media (max-width: 960px) {
+  .d-sidebar { transform: translateX(-100%); }
+  .d-sidebar.is-mobile-open { transform: translateX(0); }
+  .d-sidebar-toggle { display: flex; }
+  .d-shell { margin-left: 0; }
+}
+
 .operator-inline { display: flex; gap: 10px; margin: 14px 0; flex-wrap: wrap; }
 .operator-inline input {
   flex: 1 1 240px; height: 44px; border: 1px solid var(--line); border-radius: 10px;
