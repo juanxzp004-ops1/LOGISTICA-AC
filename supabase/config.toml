@@ -244,10 +244,10 @@ pass = "env(SES_SMTP_PASSWORD)"
 admin_email = "no-reply@bonanza.irish"
 sender_name = "LOGÍSTICA A&C"
 
-# Uncomment to customize email template
-# [auth.email.template.invite]
-# subject = "You have been invited"
-# content_path = "./supabase/templates/invite.html"
+# Plantilla de invitación en español.
+[auth.email.template.invite]
+subject = "Has sido invitado a LOGÍSTICA A&C"
+content_path = "./supabase/templates/invite.html"
 
 # Uncomment to customize notification email template
 # [auth.email.notification.password_changed]

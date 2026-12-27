@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="es">
+<body style="margin:0;padding:0;background:#f4f6f8;font-family:Inter,-apple-system,Segoe UI,Roboto,Arial,sans-serif;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f6f8;padding:24px 0;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="560" cellpadding="0" cellspacing="0" style="max-width:560px;width:100%;background:#ffffff;border-radius:14px;overflow:hidden;border:1px solid #e5e7eb;">
+          <tr>
+            <td style="background:#f47721;padding:20px 28px;">
+              <p style="margin:0;color:#ffffff;font-size:22px;font-weight:800;">LOGÍSTICA A&amp;C</p>
+              <p style="margin:2px 0 0;color:#ffe2c7;font-size:12px;letter-spacing:1px;">CONEXIÓN EXACTA, ENTREGA PERFECTA</p>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:28px;">
+              <h2 style="margin:0 0 12px;color:#0f172a;font-size:18px;">Has sido invitado a unirte a una empresa</h2>
+              <p style="margin:0 0 16px;color:#475569;font-size:15px;line-height:1.6;">
+                Te invitaron a <strong>{{ .Email }}</strong> a formar parte de una empresa en
+                LOGÍSTICA A&amp;C como <strong>domiciliario</strong>.
+              </p>
+              <p style="margin:0 0 8px;color:#475569;font-size:15px;line-height:1.6;">
+                Acepta la invitación y crea tu contraseña para empezar a recibir pedidos desde la aplicación móvil.
+              </p>
+              <p style="margin:24px 0;">
+                <a href="{{ .ConfirmationURL }}" style="display:inline-block;background:#f47721;color:#ffffff;text-decoration:none;padding:13px 26px;border-radius:10px;font-weight:700;font-size:15px;">Aceptar invitación</a>
+              </p>
+              <p style="margin:0 0 8px;color:#94a3b8;font-size:12px;">
+                Si el botón no funciona, copia y pega este enlace en tu navegador:
+              </p>
+              <p style="margin:0 0 20px;color:#64748b;font-size:12px;word-break:break-all;">
+                <a href="{{ .ConfirmationURL }}" style="color:#64748b;">{{ .ConfirmationURL }}</a>
+              </p>
+              <p style="margin:0;color:#94a3b8;font-size:12px;">
+                Este enlace caduca en 1 hora. Si no esperabas esta invitación, puedes ignorar este correo.
+              </p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>

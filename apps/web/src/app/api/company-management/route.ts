@@ -31,7 +31,7 @@ async function getActor(): Promise<{ actor?: Actor; response?: NextResponse }> {
  */
 async function deliverInvitationEmail(email: string): Promise<void> {
   const admin = getSupabaseAdminClient();
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL!;
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://logistica-ac.amplify.app";
   let existing = false;
   for (let page = 1; ; page++) {
     const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 1000 });
@@ -52,7 +52,7 @@ async function deliverInvitationEmail(email: string): Promise<void> {
 }
 
 function safeOrigin(request: NextRequest) {
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL;
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://logistica-ac.amplify.app";
   const origin = request.headers.get("origin");
   if (!siteUrl || !origin) return false;
   try {
