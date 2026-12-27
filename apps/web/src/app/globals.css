@@ -376,6 +376,8 @@ button, input { font: inherit; }
 }
 .d-sidebar-backdrop { position: fixed; inset: 0; z-index: 55; background: rgba(2, 6, 23, 0.5); }
 .d-shell { margin-left: 264px; }
+.orders-shell { margin-left: 264px; }
+.g-shell { margin-left: 264px; }
 .d-topbar { position: fixed; top: 0; right: 0; z-index: 45; padding: 12px 16px; display: flex; align-items: center; gap: 8px; }
 .d-theme-btn {
   display: flex; align-items: center; gap: 12px; width: 100%;
@@ -400,6 +402,8 @@ button, input { font: inherit; }
   .d-sidebar.is-mobile-open { transform: translateX(0); }
   .d-sidebar-toggle { display: flex; }
   .d-shell { margin-left: 0; }
+  .orders-shell { margin-left: 0; }
+  .g-shell { margin-left: 0; }
 }
 
 .operator-inline { display: flex; gap: 10px; margin: 14px 0; flex-wrap: wrap; }

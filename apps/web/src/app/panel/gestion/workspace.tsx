@@ -35,6 +35,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { getSupabaseBrowserClient } from "@/lib/supabase";
+import Sidebar from "../components/sidebar";
 import { first, formatDay, formatDateTime, relativeTime, getInitials } from "./gestion-utils";
 
 /* ============================================================
@@ -559,27 +560,9 @@ export default function ManagementWorkspace() {
 
   return (
     <div className="g-shell">
-      {/* ==================== BARRA SUPERIOR ==================== */}
-      <header className="g-header">
-        <div className="g-header-inner">
-          <Link href="/panel" className="g-brand" onClick={() => setOpenMenu(null)}>
-            <span className="g-brand-mark">A&amp;C</span>
-            <span>
-              <span className="g-brand-title">LOGÍSTICA A&amp;C</span>
-              <span className="g-brand-tag">CONEXIÓN EXACTA, ENTREGA PERFECTA</span>
-            </span>
-          </Link>
+      <Sidebar unreadCount={unreadNotifications} onOpenNotifications={() => setOpenMenu((previous) => (previous === "notifications" ? null : "notifications"))} />
 
-          <nav className="g-nav" aria-label="Navegación principal">
-            <Link href="/panel" className="g-nav-link">Inicio</Link>
-            <Link href="/panel/pedidos" className="g-nav-link">Pedidos</Link>
-            <Link href="/panel/gestion" className="g-nav-link g-active" aria-current="page">Equipo &amp; Gestión</Link>
-            <Link href="/panel/clientes" className="g-nav-link">Clientes</Link>
-            <Link href="/panel/facturacion" className="g-nav-link">Facturación</Link>
-            <Link href="/panel/reportes" className="g-nav-link">Reportes</Link>
-            <Link href="/panel/operador" className="g-nav-link">Operador</Link>
-          </nav>
-
+      <div className="d-topbar">
           <div className="g-actions">
             {/* Notificaciones */}
             <div className="g-menu-wrap" data-menu="notifications">
@@ -701,39 +684,8 @@ export default function ManagementWorkspace() {
               <span className="g-logout-label">Cerrar sesión</span>
             </button>
 
-            {/* Menú móvil */}
-            <button
-              type="button"
-              className="g-menu-btn"
-              aria-label={activeMenu === "mobile" ? "Cerrar menú" : "Abrir menú"}
-              aria-expanded={activeMenu === "mobile"}
-              aria-controls="g-mobile-menu"
-              data-menu="mobile"
-              onClick={() => setOpenMenu((previous) => (previous === "mobile" ? null : "mobile"))}
-            >
-              {activeMenu === "mobile" ? <X size={20} /> : <Menu size={20} />}
-            </button>
           </div>
-        </div>
-
-        {activeMenu === "mobile" && (
-          <div id="g-mobile-menu" className="g-mobile-menu" data-menu="mobile">
-            <nav className="g-mobile-nav" aria-label="Navegación móvil">
-              <Link href="/panel" className="g-mobile-link" onClick={() => setOpenMenu(null)}>Inicio</Link>
-              <Link href="/panel/pedidos" className="g-mobile-link" onClick={() => setOpenMenu(null)}>Pedidos</Link>
-              <Link href="/panel/gestion" className="g-mobile-link g-active" aria-current="page" onClick={() => setOpenMenu(null)}>
-                Equipo &amp; Gestión
-              </Link>
-              <Link href="/panel/clientes" className="g-mobile-link" onClick={() => setOpenMenu(null)}>Clientes</Link>
-              <Link href="/panel/reportes" className="g-mobile-link" onClick={() => setOpenMenu(null)}>Reportes</Link>
-              <Link href="/panel/operador" className="g-mobile-link" onClick={() => setOpenMenu(null)}>Operador</Link>
-            </nav>
-            <div className="g-mobile-user">
-              Sesión iniciada como <strong>{actorName}</strong> · {companyName}
-            </div>
-          </div>
-        )}
-      </header>
+      </div>
 
       {/* ==================== CONTENIDO ==================== */}
       <main className="g-main">

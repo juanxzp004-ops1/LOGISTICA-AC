@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { LayoutDashboard, Package, Users, Building2, Wallet, BarChart3, ShieldCheck, Bell, LogOut, Menu, X } from "lucide-react";
+import { getSupabaseBrowserClient } from "@/lib/supabase";
 import ThemeToggle from "./theme-toggle";
 
 const NAV = [
@@ -17,23 +18,48 @@ const NAV = [
 ];
 
 export default function Sidebar({
-  actorName,
-  actorRole,
-  companyName,
-  unreadCount,
-  onSignOut,
+  unreadCount = 0,
   onOpenNotifications,
 }: {
-  actorName: string;
-  actorRole: "owner" | "admin";
-  companyName: string;
-  unreadCount: number;
-  onSignOut: () => void;
-  onOpenNotifications: () => void;
+  unreadCount?: number;
+  onOpenNotifications?: () => void;
 }) {
   const pathname = usePathname();
+  const router = useRouter();
+  const [profile, setProfile] = useState({ name: "Propietario", role: "Propietario", company: "" });
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      const supabase = getSupabaseBrowserClient();
+      if (!supabase) return;
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+      const { data: p } = await supabase.from("profiles").select("display_name, account_type").eq("id", user.id).maybeSingle();
+      const { data: m } = await supabase.from("company_memberships").select("role, company_id").eq("user_id", user.id).eq("is_active", true).maybeSingle();
+      let company = "";
+      if (m?.company_id) {
+        const { data: c } = await supabase.from("companies").select("name").eq("id", m.company_id).maybeSingle();
+        company = c?.name ?? "";
+      }
+      if (!active) return;
+      setProfile({
+        name: p?.display_name?.trim() || "Propietario",
+        role: m?.role === "owner" ? "Propietario" : m?.role === "admin" ? "Administrador" : "Miembro",
+        company,
+      });
+    })();
+    return () => { active = false; };
+  }, []);
+
+  async function signOut() {
+    const supabase = getSupabaseBrowserClient();
+    await supabase?.auth.signOut();
+    router.replace("/");
+    router.refresh();
+  }
 
   function isActive(href: string): boolean {
     if (href === "/panel") return pathname === "/panel";
@@ -47,7 +73,7 @@ export default function Sidebar({
         aria-label="Navegación principal"
       >
         <div className="d-sidebar-head">
-          <Link href="/panel" className="d-brand" aria-label="LOGÍSTICA A&C — Dashboard" onClick={() => setMobileOpen(false)}>
+          <Link href="/panel" className="d-brand" aria-label="LOGÍSTICA A&C — Panel" onClick={() => setMobileOpen(false)}>
             <span className="d-brand-mark">A&amp;C</span>
             <span className="d-sidebar-brand-text">
               <span className="d-brand-title">LOGÍSTICA A&amp;C</span>
@@ -77,23 +103,25 @@ export default function Sidebar({
         </nav>
 
         <div className="d-sidebar-foot">
-          <button type="button" className="d-sidebar-link" onClick={onOpenNotifications} aria-label={`Notificaciones${unreadCount ? ` (${unreadCount} sin leer)` : ""}`}>
-            <Bell size={18} aria-hidden="true" />
-            <span className="d-sidebar-link-text">Notificaciones</span>
-            {unreadCount > 0 && <span className="d-notif-badge">{unreadCount}</span>}
-          </button>
+          {onOpenNotifications && (
+            <button type="button" className="d-sidebar-link" onClick={onOpenNotifications} aria-label={`Notificaciones${unreadCount ? ` (${unreadCount} sin leer)` : ""}`}>
+              <Bell size={18} aria-hidden="true" />
+              <span className="d-sidebar-link-text">Notificaciones</span>
+              {unreadCount > 0 && <span className="d-notif-badge">{unreadCount}</span>}
+            </button>
+          )}
 
           <div className="d-sidebar-profile">
-            <span className="d-avatar">{getInitials(actorName)}</span>
+            <span className="d-avatar">{getInitials(profile.name)}</span>
             <div className="d-sidebar-profile-text">
-              <span className="d-sidebar-profile-name">{actorName}</span>
-              <span className="d-sidebar-profile-role">{actorRole === "owner" ? "Propietario" : "Administrador"} · {companyName}</span>
+              <span className="d-sidebar-profile-name">{profile.name}</span>
+              <span className="d-sidebar-profile-role">{profile.role}{profile.company ? ` · ${profile.company}` : ""}</span>
             </div>
           </div>
 
           <ThemeToggle />
 
-          <button type="button" className="d-sidebar-link is-signout" onClick={onSignOut}>
+          <button type="button" className="d-sidebar-link is-signout" onClick={signOut}>
             <LogOut size={18} aria-hidden="true" />
             <span className="d-sidebar-link-text">Cerrar sesión</span>
           </button>

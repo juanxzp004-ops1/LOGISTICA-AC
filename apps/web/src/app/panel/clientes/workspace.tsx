@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import SignOutButton from "../sign-out-button";
+import Sidebar from "../components/sidebar";
 import type { ClientRow } from "./page";
 
 export default function ClientesWorkspace({
@@ -65,22 +66,7 @@ export default function ClientesWorkspace({
 
   return (
     <div className="orders-shell">
-      <header className="orders-header">
-        <Link href="/panel" className="orders-brand">
-          <span className="orders-mark">A&amp;C</span>
-          <span><b>LOGÍSTICA A&amp;C</b><small>CONEXIÓN EXACTA, ENTREGA PERFECTA.</small></span>
-        </Link>
-        <nav className="orders-nav" aria-label="Navegación principal">
-          <Link href="/panel" className="orders-nav-link">Dashboard</Link>
-          <Link href="/panel/pedidos" className="orders-nav-link">Pedidos</Link>
-          <Link href="/panel/gestion" className="orders-nav-link">Equipo &amp; Gestión</Link>
-          <Link href="/panel/clientes" className="orders-nav-link is-active" aria-current="page">Clientes</Link>
-          <Link href="/panel/facturacion" className="orders-nav-link">Facturación</Link>
-          <Link href="/panel/reportes" className="orders-nav-link">Reportes</Link>
-          <Link href="/panel/operador" className="orders-nav-link">Operador</Link>
-        </nav>
-        <div className="orders-header-right"><SignOutButton /></div>
-      </header>
+      <Sidebar />
 
       <main className="orders-content">
         <div className="orders-title">

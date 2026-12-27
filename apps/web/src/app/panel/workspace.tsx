@@ -1617,11 +1617,7 @@ export default function DashboardWorkspace({ companyId, companyName, actorName, 
       data-last-orders-sync={lastOrdersSyncAt ?? ""}
     >
       <Sidebar
-        actorName={actor.displayName}
-        actorRole={actor.role}
-        companyName={companyDisplayName}
         unreadCount={unreadNotifications.length}
-        onSignOut={openLogoutModal}
         onOpenNotifications={() => setOpenMenu((current) => (current === "notifications" ? null : "notifications"))}
       />
 
