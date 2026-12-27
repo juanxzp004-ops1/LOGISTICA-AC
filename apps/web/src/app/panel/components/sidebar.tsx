@@ -19,10 +19,8 @@ const NAV = [
 
 export default function Sidebar({
   unreadCount = 0,
-  onOpenNotifications,
 }: {
   unreadCount?: number;
-  onOpenNotifications?: () => void;
 }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -103,13 +101,11 @@ export default function Sidebar({
         </nav>
 
         <div className="d-sidebar-foot">
-          {onOpenNotifications && (
-            <button type="button" className="d-sidebar-link" onClick={onOpenNotifications} aria-label={`Notificaciones${unreadCount ? ` (${unreadCount} sin leer)` : ""}`}>
-              <Bell size={18} aria-hidden="true" />
-              <span className="d-sidebar-link-text">Notificaciones</span>
-              {unreadCount > 0 && <span className="d-notif-badge">{unreadCount}</span>}
-            </button>
-          )}
+          <div className="d-sidebar-link d-sidebar-notif" aria-label={`Notificaciones${unreadCount ? ` (${unreadCount} sin leer)` : ""}`}>
+            <Bell size={18} aria-hidden="true" />
+            <span className="d-sidebar-link-text">Notificaciones</span>
+            {unreadCount > 0 && <span className="d-notif-badge">{unreadCount}</span>}
+          </div>
 
           <div className="d-sidebar-profile">
             <span className="d-avatar">{getInitials(profile.name)}</span>

@@ -1615,10 +1615,7 @@ export default function DashboardWorkspace({ companyId, companyName, actorName, 
       data-last-map-sync={lastMapSyncAt ?? ""}
       data-last-orders-sync={lastOrdersSyncAt ?? ""}
     >
-      <Sidebar
-        unreadCount={unreadNotifications.length}
-        onOpenNotifications={() => setOpenMenu((current) => (current === "notifications" ? null : "notifications"))}
-      />
+      <Sidebar unreadCount={unreadNotifications.length} />
 
       <div className="d-topbar">
           <div className="d-header-actions">

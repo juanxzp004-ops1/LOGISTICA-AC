@@ -559,7 +559,7 @@ export default function ManagementWorkspace() {
 
   return (
     <div className="g-shell">
-      <Sidebar unreadCount={unreadNotifications} onOpenNotifications={() => setOpenMenu((previous) => (previous === "notifications" ? null : "notifications"))} />
+      <Sidebar unreadCount={unreadNotifications} />
 
       <div className="d-topbar">
           <div className="g-actions">

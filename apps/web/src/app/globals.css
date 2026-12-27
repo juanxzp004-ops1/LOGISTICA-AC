@@ -378,13 +378,14 @@ button, input { font: inherit; }
 .d-shell { margin-left: 264px; }
 .orders-shell { margin-left: 264px; }
 .g-shell { margin-left: 264px; }
-.d-topbar { position: fixed; top: 0; right: 0; z-index: 45; padding: 12px 16px; display: flex; align-items: center; gap: 8px; }
+.d-topbar { position: fixed; top: 0; right: 0; z-index: 45; padding: 12px 16px; display: none; align-items: center; gap: 8px; }
 .d-theme-btn {
   display: flex; align-items: center; gap: 12px; width: 100%;
   padding: 10px 12px; border: none; border-radius: 10px;
   background: none; color: #cbd5e1; font-size: 14px; font-weight: 600; cursor: pointer;
 }
 .d-theme-btn:hover { background: rgba(255, 255, 255, 0.06); color: #fff; }
+.d-sidebar-link .d-notif-badge { position: static; margin-left: auto; }
 
 /* Modo oscuro (sobreescribe los tokens del dashboard) */
 [data-theme="dark"] .d-shell {
@@ -401,6 +402,7 @@ button, input { font: inherit; }
   .d-sidebar { transform: translateX(-100%); }
   .d-sidebar.is-mobile-open { transform: translateX(0); }
   .d-sidebar-toggle { display: flex; }
+  .d-topbar { display: flex; }
   .d-shell { margin-left: 0; }
   .orders-shell { margin-left: 0; }
   .g-shell { margin-left: 0; }
