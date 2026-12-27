@@ -1,8 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
-import SignOutButton from "../sign-out-button";
 import Sidebar from "../components/sidebar";
 import type { ClientRow } from "./page";
 

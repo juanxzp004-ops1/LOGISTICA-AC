@@ -1,13 +1,11 @@
 "use client";
 
-import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Database } from "@logistica-ac/shared";
 import { getSupabaseBrowserClient } from "@/lib/supabase";
-import SignOutButton from "../sign-out-button";
 import Sidebar from "../components/sidebar";
 import CitySelect from "./city-select";
-import StatePill, { orderDisplayState, type DisplayState } from "./components/state-pill";
+import StatePill from "./components/state-pill";
 
 type Order = Database["public"]["Tables"]["business_orders"]["Row"];
 type Courier = { id: string; name: string };

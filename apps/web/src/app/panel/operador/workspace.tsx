@@ -1,8 +1,6 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
-import SignOutButton from "../sign-out-button";
 import Sidebar from "../components/sidebar";
 import type { OperatorRow } from "./page";
 

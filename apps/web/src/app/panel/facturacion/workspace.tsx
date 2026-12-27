@@ -1,8 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import Link from "next/link";
-import SignOutButton from "../sign-out-button";
 import Sidebar from "../components/sidebar";
 import type { SubscriptionRow } from "@/lib/subscriptions";
 import { premiumErrorMessage, type PremiumErrorCode } from "@/lib/premium";

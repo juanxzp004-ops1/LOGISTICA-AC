@@ -22,7 +22,6 @@ import {
   Loader2,
   LogOut,
   Mail,
-  Menu,
   Package,
   RefreshCw,
   Send,

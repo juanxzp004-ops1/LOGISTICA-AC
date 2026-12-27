@@ -25,7 +25,6 @@ import {
   LocateFixed,
   LogOut,
   MapPin,
-  Menu,
   Package,
   PackageCheck,
   Phone,
@@ -46,7 +45,7 @@ import VolumeChart from "./components/volume-chart";
 import UpgradeBanner from "./components/upgrade-banner";
 import Sidebar from "./components/sidebar";
 import ThemeToggle from "./components/theme-toggle";
-import { CHART_SLOTS, formatNumber, formatCompact, formatCurrency, formatDateTime, formatAgo, formatRelative, formatMMSS, escapeHtml, normalizeCity, type Metrics } from "./dashboard-utils";
+import { CHART_SLOTS, formatNumber, formatCurrency, formatDateTime, formatAgo, formatRelative, formatMMSS, escapeHtml, normalizeCity, type Metrics } from "./dashboard-utils";
 
 /* ============================================================
    Tipos y constantes
