@@ -18,6 +18,7 @@ export default function HomePage() {
   const [password, setPassword] = useState("");
   const [passwordConfirmation, setPasswordConfirmation] = useState("");
   const [invitedDisplayName, setInvitedDisplayName] = useState("");
+  const [invitedPhone, setInvitedPhone] = useState("");
   const [profile, setProfile] = useState<SignedInProfile | null>(null);
   const [invitationSetup, setInvitationSetup] = useState(false);
   const [resetPassword, setResetPassword] = useState(false);
@@ -129,7 +130,9 @@ export default function HomePage() {
           }
         }
         setBusy(false);
-        failLink();
+        setLinkStatus("idle");
+        setShowResend(true);
+        setResendMsg("El enlace ya fue usado o venció. Escribe tu correo para recibir un enlace nuevo.");
         return;
       }
       if (code) {
@@ -179,7 +182,7 @@ export default function HomePage() {
       }
       if (authReturn) setBusy(false);
     }
-    void restoreSession();
+    restoreSession().catch(() => failLink());
     const { data } = supabase.auth.onAuthStateChange((event) => {
       if (event === "SIGNED_OUT") setProfile(null);
     });
@@ -246,15 +249,20 @@ export default function HomePage() {
       setMessage("Escribe tu nombre real (entre 2 y 100 caracteres) para completar el perfil.");
       return;
     }
+    const phone = invitedPhone.trim();
+    if (phone.length < 7 || phone.length > 20 || !/^[0-9+()\-\s]+$/.test(phone)) {
+      setMessage("Escribe un teléfono de contacto válido (7 a 20 dígitos).");
+      return;
+    }
     setBusy(true); setMessage("");
     const { data: { user }, error: userError } = await supabase.auth.getUser();
     if (userError || !user) { setMessage("La sesión de invitación venció. Solicita una invitación nueva."); setBusy(false); return; }
     const { error: passwordError } = await supabase.auth.updateUser({
       password,
-      data: { ...user.user_metadata, display_name: invitedDisplayName.trim(), logistica_invitation_setup: false },
+      data: { ...user.user_metadata, display_name: invitedDisplayName.trim(), phone, logistica_invitation_setup: false },
     });
     if (passwordError) { setMessage(passwordError.message); setBusy(false); return; }
-    const { error: profileError } = await supabase.from("profiles").update({ display_name: invitedDisplayName.trim() }).eq("id", user.id);
+    const { error: profileError } = await supabase.from("profiles").update({ display_name: invitedDisplayName.trim(), phone }).eq("id", user.id);
     if (profileError) { setMessage(`No se pudo guardar el nombre en tu perfil: ${profileError.message}. La invitación aún no se ha aceptado; vuelve a intentarlo.`); setBusy(false); return; }
     const { data: membershipId, error: acceptError } = await (supabase as any).rpc("accept_my_company_invitation");
     if (acceptError) {
@@ -353,6 +361,8 @@ export default function HomePage() {
             <form onSubmit={completeInvitation} className="login-form">
               <label htmlFor="invite-name">Nombre completo</label>
               <input id="invite-name" type="text" autoComplete="name" required minLength={2} maxLength={100} value={invitedDisplayName} onChange={(event) => setInvitedDisplayName(event.target.value)} />
+              <label htmlFor="invite-phone">Teléfono de contacto</label>
+              <input id="invite-phone" type="tel" autoComplete="tel" required inputMode="tel" minLength={7} maxLength={20} value={invitedPhone} onChange={(event) => setInvitedPhone(event.target.value)} />
               <label htmlFor="invite-password">Nueva contraseña</label>
               <input id="invite-password" type="password" autoComplete="new-password" required minLength={6} value={password} onChange={(event) => setPassword(event.target.value)} />
               <label htmlFor="invite-password-confirm">Repite la contraseña</label>
