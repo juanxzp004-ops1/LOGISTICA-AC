@@ -339,6 +339,14 @@ button, input { font: inherit; }
 .address-ok { color: #16794c; font-size: 12px; font-weight: 600; }
 .address-error { color: #c62828; font-size: 12px; font-weight: 600; }
 .d-courier-live-marker { width: 18px; height: 18px; border-radius: 50%; background: #3b82f6; border: 3px solid #1d4ed8; box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.25); }
+.page-shell-plain { display: grid; place-items: center; min-height: 100vh; background: #f4f6f8; }
+.plain-card { max-width: 430px; width: 100%; margin: 24px; padding: 34px 30px; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 16px; box-shadow: 0 18px 35px -12px rgba(2, 6, 23, 0.18); text-align: center; }
+.plain-card-icon { font-size: 34px; margin-bottom: 8px; }
+.plain-card h2 { margin: 0 0 10px; color: #0f172a; font-size: 22px; }
+.plain-card .muted { color: #64748b; font-size: 14px; line-height: 1.6; margin: 0 0 4px; }
+.plain-card-msg { margin: 16px 0 0; padding: 12px 14px; background: #fff7e8; border: 1px solid #f5d9a0; border-radius: 10px; color: #9b4310; font-weight: 700; font-size: 14px; }
+.spinner { display: inline-block; width: 22px; height: 22px; border: 3px solid #e2e8f0; border-top-color: var(--orange, #f47721); border-radius: 50%; animation: spin 0.8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
 
 /* ===== Sidebar + tema (Dashboard) ===== */
 .d-sidebar {

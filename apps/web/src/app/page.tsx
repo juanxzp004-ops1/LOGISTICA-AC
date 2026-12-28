@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { getAccountExperience, type AccountType, type CompanyRole } from "@logistica-ac/shared";
 import { getSupabaseBrowserClient } from "@/lib/supabase";
+import ExpiredLinkCard from "@/components/expired-link-card";
 
 type SignedInProfile = {
   name: string;
@@ -27,6 +28,8 @@ export default function HomePage() {
   const [resendBusy, setResendBusy] = useState(false);
   const [resendMsg, setResendMsg] = useState("");
   const [acceptedCompany, setAcceptedCompany] = useState("");
+  const [linkStatus, setLinkStatus] = useState<"idle" | "checking" | "expired">("idle");
+  const [expiredCompany, setExpiredCompany] = useState("LOGÍSTICA A&C");
   const authReturnStarted = useRef(false);
   const supabase = getSupabaseBrowserClient();
   const router = useRouter();
@@ -65,6 +68,12 @@ export default function HomePage() {
     return true;
   }
 
+  function failLink() {
+    const empresa = typeof window !== "undefined" ? new URL(window.location.href).searchParams.get("empresa") : null;
+    setExpiredCompany(empresa && empresa.trim() ? empresa.trim() : "LOGÍSTICA A&C");
+    setLinkStatus("expired");
+  }
+
   useEffect(() => {
     if (!supabase) return;
     if (authReturnStarted.current) return;
@@ -80,6 +89,7 @@ export default function HomePage() {
       const authReturn = Boolean((code && !otpType) || otpType === "invite" || otpType === "magiclink");
       const hasAuthError = current.searchParams.has("error_code") || hash.has("error_code");
       if (code || tokenHash || accessToken || hasAuthError || authReturn) {
+        setLinkStatus("checking");
         // Strip one-time values before async work so a second effect cannot consume them again.
         window.history.replaceState({}, document.title, "/");
       }
@@ -116,21 +126,20 @@ export default function HomePage() {
           }
         }
         setBusy(false);
-        setMessage("El enlace de acceso venció o ya se utilizó. Solicita una invitación nueva.");
-        window.history.replaceState({}, document.title, "/");
+        failLink();
         return;
       }
       if (code) {
         const { error } = await supabase!.auth.exchangeCodeForSession(code);
-        if (error) { setMessage("No se pudo validar el enlace. Solicita una invitación nueva."); window.history.replaceState({}, document.title, "/"); return; }
+        if (error) { failLink(); return; }
       } else if (tokenHash) {
         const allowedTypes = ["invite", "magiclink", "recovery", "signup", "email_change", "email"];
-        if (!otpType || !allowedTypes.includes(otpType)) { setMessage("El enlace contiene un tipo de verificación no compatible. Solicita uno nuevo."); return; }
+        if (!otpType || !allowedTypes.includes(otpType)) { failLink(); return; }
         const { error } = await supabase!.auth.verifyOtp({ token_hash: tokenHash, type: otpType as "invite" | "magiclink" | "recovery" | "signup" | "email_change" | "email" });
-        if (error) { setMessage("No se pudo validar el enlace. Solicita una invitaciÃ³n nueva."); return; }
+        if (error) { failLink(); return; }
       } else if (accessToken && refreshToken) {
         const { error } = await supabase!.auth.setSession({ access_token: accessToken, refresh_token: refreshToken });
-        if (error) { setMessage("No se pudo validar el enlace. Solicita una invitación nueva."); window.history.replaceState({}, document.title, "/"); return; }
+        if (error) { failLink(); return; }
       }
       if (otpType === "recovery" && accessToken) {
         window.history.replaceState({}, document.title, "/");
@@ -284,6 +293,21 @@ export default function HomePage() {
       setResendMsg("No se pudo conectar con el servidor. Inténtalo de nuevo.");
     }
     setResendBusy(false);
+  }
+
+  if (linkStatus === "checking") {
+    return (
+      <main className="page-shell page-shell-plain">
+        <div className="plain-card" role="status">
+          <span className="spinner" aria-hidden="true" />
+          <p>Validando enlace de acceso…</p>
+        </div>
+      </main>
+    );
+  }
+
+  if (linkStatus === "expired") {
+    return <ExpiredLinkCard companyName={expiredCompany} />;
   }
 
   return (
