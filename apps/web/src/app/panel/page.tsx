@@ -2,7 +2,6 @@ import { redirect } from "next/navigation";
 import { getSupabaseServerClient } from "@/lib/supabase-server";
 import { getCompanySubscription } from "@/lib/subscriptions";
 import DashboardWorkspace from "./workspace";
-import "leaflet/dist/leaflet.css";
 import "./dashboard.css";
 
 /**

@@ -472,16 +472,20 @@ function orderPopupHtml(order: OrderRow, courier: Courier | null): string {
     </div>`;
 }
 
-function makeOrderIcon(L: typeof import("leaflet"), order: OrderRow): import("leaflet").DivIcon {
-  const statusClass = `is-${order.status}`;
-  const html = `<div class="d-order-pin ${statusClass}"><span class="d-order-pin-dot"></span><span>${escapeHtml(orderCode(order.id).slice(0, 5))}</span></div>`;
-  return L.divIcon({
-    className: "d-order-pin-wrap",
-    html,
-    iconSize: [70, 26],
-    iconAnchor: [35, 13],
-    popupAnchor: [0, -14],
-  });
+const ORDER_STATUS_COLORS: Record<string, string> = {
+  pending: "#f59e0b",
+  picked_up: "#3b82f6",
+  in_transit: "#f97316",
+  delivered: "#16a34a",
+  not_delivered: "#dc2626",
+  cancelled: "#94a3b8",
+};
+
+function orderIconUrl(order: OrderRow): string {
+  const color = ORDER_STATUS_COLORS[order.status] ?? "#64748b";
+  const code = escapeHtml(orderCode(order.id).slice(0, 5));
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="82" height="34" viewBox="0 0 82 34"><path d="M17 3 C10 3 5 8 5 15 C5 23 17 31 17 31 C17 31 29 23 29 15 C29 8 24 3 17 3 Z" fill="${color}" stroke="#ffffff" stroke-width="2"/><circle cx="17" cy="15" r="5" fill="#ffffff"/><text x="34" y="20" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="700" fill="#0f172a">${code}</text></svg>`;
+  return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
 }
 
 /* ============================================================
@@ -527,15 +531,17 @@ export default function DashboardWorkspace({ companyId, companyName, actorName, 
   const [nowMs, setNowMs] = useState(0);
   const [centerToken, setCenterToken] = useState(0);
 
-  const [leaflet, setLeaflet] = useState<typeof import("leaflet") | null>(null);
+  const [mapsApi, setMapsApi] = useState<any>(null);
   const [mapReady, setMapReady] = useState(0);
   const [mapError, setMapError] = useState(false);
 
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
-  const mapInstanceRef = useRef<import("leaflet").Map | null>(null);
-  const layerGroupRef = useRef<import("leaflet").LayerGroup | null>(null);
-  const markerRefs = useRef<Map<string, import("leaflet").Marker>>(new Map());
+  const mapInstanceRef = useRef<any>(null);
+  const markerRefs = useRef<Map<string, any>>(new Map());
+  const polylinesRef = useRef<any[]>([]);
+  const liveMarkersRef = useRef<any[]>([]);
+  const infoWindowsRef = useRef<Map<string, any>>(new Map());
   const requestSeqRef = useRef(0);
   const periodChosenRef = useRef(false);
   const ordersTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -962,61 +968,77 @@ export default function DashboardWorkspace({ companyId, companyName, actorName, 
   useEffect(() => {
     if (!loaded) return;
     let cancelled = false;
+    const key = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
+    if (!key) { setMapError(true); return; }
 
-    void (async () => {
+    function boot() {
+      if (cancelled || !mapContainerRef.current || mapInstanceRef.current) return;
+      const google = (window as any).google;
+      if (!google?.maps) { setMapError(true); return; }
       try {
-        const module = await import("leaflet");
-        const L = ((module as unknown as { default?: typeof import("leaflet") }).default ?? module) as typeof import("leaflet");
-        if (cancelled || !mapContainerRef.current || mapInstanceRef.current) return;
-
-        const mapInstance = L.map(mapContainerRef.current, { zoomControl: true, scrollWheelZoom: false });
-        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-          maxZoom: 19,
-          attribution: "&copy; <a href=\"https://www.openstreetmap.org/copyright\" target=\"_blank\" rel=\"noreferrer\">OpenStreetMap</a>",
-        }).addTo(mapInstance);
-        if (typeof L.control?.scale === "function") {
-          L.control.scale({ imperial: false, position: "bottomleft" }).addTo(mapInstance);
-        }
-        mapInstance.setView([6.2442, -75.5812], 12);
+        const mapInstance = new google.maps.Map(mapContainerRef.current, {
+          zoom: 12,
+          center: { lat: 6.2442, lng: -75.5812 },
+          zoomControl: true,
+          scrollwheel: false,
+          fullscreenControl: false,
+          mapTypeControl: false,
+          streetViewControl: false,
+        });
         mapInstanceRef.current = mapInstance;
-        layerGroupRef.current = L.layerGroup().addTo(mapInstance);
-        setLeaflet(L);
+        setMapsApi(google.maps);
         setMapReady((token) => token + 1);
-        window.setTimeout(() => { mapInstanceRef.current?.invalidateSize(); }, 260);
+        window.setTimeout(() => { google.maps.event.trigger(mapInstance, "resize"); }, 260);
       } catch {
         if (!cancelled) setMapError(true);
       }
-    })();
+    }
+
+    if ((window as any).google?.maps) {
+      boot();
+    } else {
+      const script = document.createElement("script");
+      script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(key)}`;
+      script.async = true;
+      script.onload = boot;
+      script.onerror = () => { if (!cancelled) setMapError(true); };
+      document.head.appendChild(script);
+    }
 
     return () => {
       cancelled = true;
       markerRefs.current.clear();
-      layerGroupRef.current = null;
+      polylinesRef.current = [];
+      liveMarkersRef.current = [];
+      infoWindowsRef.current.clear();
       if (mapInstanceRef.current) {
-        mapInstanceRef.current.remove();
+        mapInstanceRef.current.setMap(null);
         mapInstanceRef.current = null;
       }
     };
   }, [loaded]);
 
   useEffect(() => {
-    if (!leaflet) return;
+    if (!mapsApi) return;
     function handleResize() {
-      mapInstanceRef.current?.invalidateSize();
+      if (mapInstanceRef.current) mapsApi.event.trigger(mapInstanceRef.current, "resize");
     }
     window.addEventListener("resize", handleResize);
     return () => window.removeEventListener("resize", handleResize);
-  }, [leaflet]);
+  }, [mapsApi]);
 
   // Capas: rutas estimadas + pines de pedidos geolocalizados.
   useEffect(() => {
-    const L = leaflet;
     const map = mapInstanceRef.current;
-    const group = layerGroupRef.current;
-    if (!L || !map || !group) return;
+    if (!mapsApi || !map) return;
 
-    group.clearLayers();
+    for (const marker of markerRefs.current.values()) marker.setMap(null);
+    for (const line of polylinesRef.current) line.setMap(null);
+    for (const marker of liveMarkersRef.current) marker.setMap(null);
     markerRefs.current.clear();
+    infoWindowsRef.current.clear();
+    polylinesRef.current = [];
+    liveMarkersRef.current = [];
 
     const courierIds = new Set<string>();
     for (const order of geoVisibleOrders) {
@@ -1027,23 +1049,29 @@ export default function DashboardWorkspace({ companyId, companyName, actorName, 
     for (const courierId of courierIds) {
       const stops = buildRouteOrder(geoVisibleOrders.filter((order) => assignmentByOrder.get(order.id) === courierId)).filter(hasCoords);
       if (stops.length < 2) continue;
-      const line = L.polyline(
-        stops.map((order) => [order.latitude, order.longitude] as [number, number]),
-        { color: "#FF6B00", weight: 4, opacity: 0.8, lineCap: "round", lineJoin: "round" },
-      );
-      group.addLayer(line);
+      const line = new mapsApi.Polyline({
+        path: stops.map((order) => ({ lat: order.latitude, lng: order.longitude })),
+        strokeColor: "#FF6B00",
+        strokeWeight: 4,
+        strokeOpacity: 0.8,
+        map,
+      });
+      polylinesRef.current.push(line);
     }
 
     for (const order of geoVisibleOrders) {
       const courierId = assignmentByOrder.get(order.id);
       const courier = courierId ? courierById.get(courierId) ?? null : null;
-      const marker = L.marker([order.latitude, order.longitude], {
-        icon: makeOrderIcon(L, order),
-        keyboard: false,
+      const marker = new mapsApi.Marker({
+        position: { lat: order.latitude, lng: order.longitude },
+        map,
         title: `${orderCode(order.id)} · ${order.customer_name}`,
-      }).bindPopup(orderPopupHtml(order, courier), { maxWidth: 310, closeButton: true, autoPan: true });
-      marker.addTo(group);
+        icon: { url: orderIconUrl(order), scaledSize: new mapsApi.Size(82, 34), anchor: new mapsApi.Point(17, 30) },
+      });
+      const infoWindow = new mapsApi.InfoWindow({ content: orderPopupHtml(order, courier) });
+      marker.addListener("click", () => infoWindow.open(map, marker));
       markerRefs.current.set(order.id, marker);
+      infoWindowsRef.current.set(order.id, infoWindow);
     }
 
     // Ubicación en vivo del domiciliario (último ping por pedido).
@@ -1053,54 +1081,58 @@ export default function DashboardWorkspace({ companyId, companyName, actorName, 
       const courierId = assignmentByOrder.get(order.id);
       const courier = courierId ? courierById.get(courierId) ?? null : null;
       if (!courier) continue;
-      const liveMarker = L.circleMarker([location.lat, location.lng], {
-        radius: 9,
-        color: "#1d4ed8",
-        weight: 3,
-        fillColor: "#3b82f6",
-        fillOpacity: 0.95,
-      }).bindPopup(
-        `<b>${escapeHtml(courier.name)}</b><br/>Ubicación en vivo<br/>${escapeHtml(orderCode(order.id))} · ${escapeHtml(order.customer_name)}`,
-        { maxWidth: 260, closeButton: true, autoPan: true },
-      );
-      liveMarker.addTo(group);
+      const liveMarker = new mapsApi.Marker({
+        position: { lat: location.lat, lng: location.lng },
+        map,
+        title: courier.name,
+        icon: {
+          path: mapsApi.SymbolPath.CIRCLE,
+          scale: 9,
+          fillColor: "#3b82f6",
+          fillOpacity: 0.95,
+          strokeColor: "#1d4ed8",
+          strokeWeight: 3,
+        },
+      });
+      const infoWindow = new mapsApi.InfoWindow({ content: `<b>${escapeHtml(courier.name)}</b><br/>Ubicación en vivo<br/>${escapeHtml(orderCode(order.id))} · ${escapeHtml(order.customer_name)}` });
+      liveMarker.addListener("click", () => infoWindow.open(map, liveMarker));
+      liveMarkersRef.current.push(liveMarker);
     }
-  }, [leaflet, mapReady, geoVisibleOrders, assignmentByOrder, courierById, courierLocations]);
+  }, [mapsApi, mapReady, geoVisibleOrders, assignmentByOrder, courierById, courierLocations]);
 
   // Encuadre: al cargar, al aplicar/limpiar filtros y con "Centrar flota".
   useEffect(() => {
-    const L = leaflet;
     const map = mapInstanceRef.current;
-    if (!L || !map || centerToken === 0) return;
+    if (!mapsApi || !map || centerToken === 0) return;
     const geoOrders = geoVisibleOrdersRef.current;
     if (!geoOrders.length) {
-      map.setView([6.2442, -75.5812], 12, { animate: true });
+      map.setCenter({ lat: 6.2442, lng: -75.5812 });
+      map.setZoom(12);
       return;
     }
     const cluster = clusterByCity(geoOrders);
     if (cluster.mainOrders.length === 1) {
-      map.setView([cluster.mainOrders[0].latitude, cluster.mainOrders[0].longitude], 15, { animate: true });
+      map.setCenter({ lat: cluster.mainOrders[0].latitude, lng: cluster.mainOrders[0].longitude });
+      map.setZoom(15);
     } else {
-      map.fitBounds(
-        L.latLngBounds(cluster.mainOrders.map((order) => [order.latitude, order.longitude] as [number, number])).pad(0.2),
-        { animate: true, padding: [24, 24] },
-      );
+      const bounds = new mapsApi.LatLngBounds();
+      for (const order of cluster.mainOrders) bounds.extend({ lat: order.latitude, lng: order.longitude });
+      map.fitBounds(bounds, 24);
     }
-  }, [leaflet, mapReady, centerToken]);
+  }, [mapsApi, mapReady, centerToken]);
 
   function fitCourierRoute(courierId: string) {
     const map = mapInstanceRef.current;
-    const L = leaflet;
-    if (!map || !L) return;
+    if (!map || !mapsApi) return;
     const geoStops = geoVisibleOrders.filter((order) => assignmentByOrder.get(order.id) === courierId);
     if (!geoStops.length) return;
     if (geoStops.length === 1) {
-      map.setView([geoStops[0].latitude, geoStops[0].longitude], 15, { animate: true });
+      map.setCenter({ lat: geoStops[0].latitude, lng: geoStops[0].longitude });
+      map.setZoom(15);
     } else {
-      map.fitBounds(
-        L.latLngBounds(geoStops.map((order) => [order.latitude, order.longitude] as [number, number])).pad(0.2),
-        { animate: true, padding: [24, 24] },
-      );
+      const bounds = new mapsApi.LatLngBounds();
+      for (const order of geoStops) bounds.extend({ lat: order.latitude, lng: order.longitude });
+      map.fitBounds(bounds, 24);
     }
   }
 
@@ -1120,7 +1152,7 @@ export default function DashboardWorkspace({ companyId, companyName, actorName, 
     const query = value.trim().toLowerCase();
     if (!query) {
       setMapSearchHint("");
-      map.closePopup();
+      infoWindowsRef.current.forEach((infoWindow) => infoWindow.close());
       setCenterToken((token) => token + 1);
       return;
     }
@@ -1141,8 +1173,9 @@ export default function DashboardWorkspace({ companyId, companyName, actorName, 
         setMapSearchHint(`${orderCode(orderMatch.id)} · ${orderMatch.customer_name} no tiene ubicación registrada en el mapa.`);
         return;
       }
-      map.setView([orderMatch.latitude, orderMatch.longitude], 15, { animate: true });
-      markerRefs.current.get(orderMatch.id)?.openPopup();
+      map.setCenter({ lat: orderMatch.latitude, lng: orderMatch.longitude });
+      map.setZoom(15);
+      infoWindowsRef.current.get(orderMatch.id)?.open(map, markerRefs.current.get(orderMatch.id));
       setMapSearchHint(`Pedido encontrado: ${orderCode(orderMatch.id)} · ${orderMatch.customer_name}.`);
       return;
     }
@@ -1199,8 +1232,9 @@ export default function DashboardWorkspace({ companyId, companyName, actorName, 
       notify("El mapa aún no está disponible.", "warning");
       return;
     }
-    map.setView([order.latitude, order.longitude], 15, { animate: true });
-    markerRefs.current.get(order.id)?.openPopup();
+    map.setCenter({ lat: order.latitude, lng: order.longitude });
+    map.setZoom(15);
+    infoWindowsRef.current.get(order.id)?.open(map, markerRefs.current.get(order.id));
     setModal(null);
     notify("Pedido centrado en el mapa.", "info");
   }
