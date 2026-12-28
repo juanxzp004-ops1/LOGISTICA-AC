@@ -28,6 +28,7 @@ import { useCurrentLocation } from "./useLocation";
 import { notifyNewOrder, registerPushToken } from "./notifications";
 import { subscribeToCompanyOrders, sendLocationPing, mapPremiumError, type PremiumError } from "./liveTracking";
 import { enqueueOfflinePing, clearOfflinePings, flushOfflinePings, isNetworkError } from "./offlineQueue";
+import { useCourierAvailability, useCourierLocationTracking } from "./availability";
 
 type Order = Database["public"]["Tables"]["business_orders"]["Row"] | Database["public"]["Tables"]["personal_orders"]["Row"];
 type Profile = { name: string; experience: "courier_mobile" | "personal_mobile"; userId: string; membershipId?: string; companyName?: string; companyId?: string };
@@ -94,6 +95,9 @@ export default function OrdersScreen({ client, profile, onSignOut }: Props) {
   const nameNeedsCompletion = profileName.trim().toLocaleLowerCase("es-CO") === "usuario";
 
   const { coords } = useCurrentLocation(!personal);
+  const { isActive, toggle } = useCourierAvailability(client, !personal);
+  useCourierLocationTracking(client, !personal, isActive, coords);
+  const inactiveNoticeAt = useRef(0);
   const coordsRef = useRef(coords);
   coordsRef.current = coords;
   const ordersRef = useRef(orders);
@@ -106,6 +110,18 @@ export default function OrdersScreen({ client, profile, onSignOut }: Props) {
     if (flushTimer.current) { clearInterval(flushTimer.current); flushTimer.current = null; }
     void clearOfflinePings();
   }, []);
+
+  function showInactiveNotice() {
+    const now = Date.now();
+    if (now - inactiveNoticeAt.current < 2000) return;
+    inactiveNoticeAt.current = now;
+    showMessage("Debes estar Activo para operar. Actívate desde el botón superior.", "error");
+  }
+
+  function requireActive(): boolean {
+    if (!personal && !isActive) { showInactiveNotice(); return false; }
+    return true;
+  }
 
   const flushQueue = useCallback(async () => {
     if (pingState.current.stopped) return;
@@ -407,6 +423,7 @@ export default function OrdersScreen({ client, profile, onSignOut }: Props) {
 
   async function changeHomeOrderStatus(order: { id: string }, status: OrderStatus) {
     if (operationInProgress.current) return;
+    if (!requireActive()) return;
     operationInProgress.current = true;
     setBusy(true);
     setMessage("");
@@ -432,6 +449,7 @@ export default function OrdersScreen({ client, profile, onSignOut }: Props) {
 
   async function markAsPickedUp(order: Order) {
     if (operationInProgress.current) return;
+    if (!requireActive()) return;
     operationInProgress.current = true;
     setBusy(true);
     setMessage("");
@@ -457,6 +475,7 @@ export default function OrdersScreen({ client, profile, onSignOut }: Props) {
 
   async function changeCourierStatus(status: OrderStatus) {
     if (!selected) return;
+    if (!requireActive()) return;
     if (status === "not_delivered" && !reason) {
       showMessage("Selecciona el motivo por el que no se pudo entregar.", "error");
       return;
@@ -709,12 +728,12 @@ export default function OrdersScreen({ client, profile, onSignOut }: Props) {
       <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={loading} onRefresh={() => void refresh()} tintColor={palette.orange} colors={[palette.orange]} />}>
         {isDarkHome ? (
           <>
-            <BrandHeader dark />
+            <BrandHeader dark availability={{ isActive, onToggle: toggle }} />
             <HomeDashboard profile={profile} orders={orders as any} loading={loading} loadError={loadError} busy={busy} onRefresh={refresh} onOpenOrder={openOrder} onChangeStatus={changeHomeOrderStatus} onGoToPending={() => { setTab("orders"); setStatusFilter("pending"); }} />
           </>
         ) : (
           <>
-            <BrandHeader />
+            <BrandHeader availability={{ isActive, onToggle: toggle }} />
             {tab === "home" && renderHome()}
             {tab === "orders" && renderOrderList()}
             {tab === "activity" && renderActivity()}
@@ -735,6 +754,14 @@ export default function OrdersScreen({ client, profile, onSignOut }: Props) {
             </Pressable>
           </View>
         </View>
+      )}
+      {!personal && !isActive && (
+        <Pressable accessibilityRole="button" style={styles.inactiveOverlay} onPress={showInactiveNotice}>
+          <View style={styles.inactivePill}>
+            <Ionicons name="pause-circle-outline" size={15} color="#9b4310" />
+            <Text style={styles.inactivePillText}>Estás Inactivo · toca «Activo» arriba para operar</Text>
+          </View>
+        </Pressable>
       )}
     </View>
   );
@@ -906,6 +933,9 @@ const styles = StyleSheet.create({
   pickupButton: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, marginTop: 11, minHeight: 42, borderRadius: 12, backgroundColor: palette.orange },
   pickupButtonText: { color: "#0A1424", fontSize: 12, fontWeight: "900" },
   pressed: { opacity: 0.7 },
+  inactiveOverlay: { position: "absolute", top: 58, left: 0, right: 0, bottom: 0, zIndex: 40, backgroundColor: "rgba(6,11,22,0.12)" },
+  inactivePill: { position: "absolute", top: 10, alignSelf: "center", flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 14, paddingVertical: 9, borderRadius: 99, backgroundColor: "#FFF3EC", borderWidth: 1, borderColor: "#F9D5BC" },
+  inactivePillText: { color: "#9b4310", fontSize: 12, fontWeight: "800" },
   orderName: { flex: 1, color: palette.navy, fontSize: 13, fontWeight: "900" },
   detailHeading: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
   closeButton: { width: 38, height: 38, alignItems: "center", justifyContent: "center", borderRadius: 13, backgroundColor: palette.background },

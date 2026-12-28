@@ -33,7 +33,7 @@ export async function GET() {
   }
   const companyId: string = membership.company_id;
 
-  const [companyResult, membersResult, ordersResult, assignmentsResult, eventsResult, pingsResult, subscriptionResult, actorProfileResult] = await Promise.all([
+  const [companyResult, membersResult, ordersResult, assignmentsResult, eventsResult, pingsResult, courierLiveResult, subscriptionResult, actorProfileResult] = await Promise.all([
     db.from("companies")
       .select("id,name,legal_name,status,created_at,profiles!companies_created_by_fkey(display_name)")
       .eq("id", companyId)
@@ -63,6 +63,11 @@ export async function GET() {
       .eq("company_id", companyId)
       .order("recorded_at", { ascending: false })
       .limit(2000),
+    db.from("courier_locations")
+      .select("membership_id,lat,lng,recorded_at")
+      .eq("company_id", companyId)
+      .order("recorded_at", { ascending: false })
+      .limit(2000),
     db.from("company_subscriptions")
       .select("live_tracking,status,current_period_end")
       .eq("company_id", companyId)
@@ -70,7 +75,7 @@ export async function GET() {
     db.from("profiles").select("display_name,phone").eq("id", user.id).maybeSingle(),
   ]);
 
-  const firstError = companyResult.error || membersResult.error || ordersResult.error || assignmentsResult.error || eventsResult.error || pingsResult.error || subscriptionResult.error;
+  const firstError = companyResult.error || membersResult.error || ordersResult.error || assignmentsResult.error || eventsResult.error || pingsResult.error || courierLiveResult.error || subscriptionResult.error;
   if (firstError) {
     return NextResponse.json({ error: `No se pudieron cargar los datos del dashboard: ${firstError.message}` }, { status: 500 });
   }
@@ -124,6 +129,14 @@ export async function GET() {
     }
   }
 
+  // Última ubicación en vivo del domiciliario por membresía (independiente de pedidos).
+  const courierLiveLocations: Record<string, { lat: number; lng: number; recordedAt: string }> = {};
+  for (const location of (courierLiveResult.data ?? []) as any[]) {
+    if (!courierLiveLocations[location.membership_id]) {
+      courierLiveLocations[location.membership_id] = { lat: location.lat, lng: location.lng, recordedAt: location.recorded_at };
+    }
+  }
+
   const subscription = subscriptionResult.data as any;
   const liveTracking = Boolean(
     subscription?.live_tracking
@@ -153,6 +166,7 @@ export async function GET() {
       assignments: assignmentsResult.data ?? [],
       events: eventsResult.data ?? [],
       courierLocations,
+      courierLiveLocations,
       liveTracking,
       generatedAt: new Date().toISOString(),
     },

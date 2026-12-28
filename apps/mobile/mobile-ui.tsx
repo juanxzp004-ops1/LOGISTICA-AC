@@ -69,7 +69,7 @@ export function paymentStatusLabel(value: Database["public"]["Enums"]["payment_s
   return ({ not_applicable: "No aplica", pending: "Pendiente", paid: "Pagado", not_paid: "No pagado", partially_paid: "Pago parcial" })[value];
 }
 
-export function BrandHeader({ dark = false }: { dark?: boolean }) {
+export function BrandHeader({ dark = false, availability }: { dark?: boolean; availability?: { isActive: boolean; onToggle: () => void } }) {
   return (
     <View style={ui.header}>
       <View style={[ui.logo, dark && ui.logoDark]}><Text style={ui.logoText}>A&amp;C</Text></View>
@@ -77,7 +77,13 @@ export function BrandHeader({ dark = false }: { dark?: boolean }) {
         <Text style={[ui.brand, dark && ui.brandDark]}>LOGÍSTICA A&amp;C</Text>
         <Text style={[ui.slogan, dark && ui.sloganDark]}>CONEXIÓN EXACTA, ENTREGA PERFECTA.</Text>
       </View>
-      <View style={ui.headerAccent} />
+      {availability ? (
+        <Pressable accessibilityRole="switch" accessibilityState={{ checked: availability.isActive }} style={[ui.availability, availability.isActive ? ui.availabilityActive : ui.availabilityInactive]} onPress={availability.onToggle}>
+          <Text style={ui.availabilityText}>{availability.isActive ? "Activo" : "Inactivo"}</Text>
+        </Pressable>
+      ) : (
+        <View style={ui.headerAccent} />
+      )}
     </View>
   );
 }
@@ -187,6 +193,10 @@ const ui = StyleSheet.create({
   brand: { color: palette.navy, fontSize: 13, fontWeight: "900", letterSpacing: 0.7 },
   slogan: { marginTop: 4, color: palette.muted, fontSize: 9, fontWeight: "600", letterSpacing: 0.25 },
   headerAccent: { width: 7, height: 34, backgroundColor: palette.cyan, borderRadius: 8 },
+  availability: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 99 },
+  availabilityActive: { backgroundColor: "#2BB673" },
+  availabilityInactive: { backgroundColor: "#94A3B8" },
+  availabilityText: { color: "#FFFFFF", fontSize: 11, fontWeight: "900" },
   logoDark: { backgroundColor: "#0F1A2E", borderColor: palette.cyan },
   brandDark: { color: "#F4F8FF" },
   sloganDark: { color: "#8496B5" },

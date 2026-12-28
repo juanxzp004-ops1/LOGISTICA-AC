@@ -90,6 +90,7 @@ type ActorInfo = {
 };
 
 type CourierLocation = { lat: number; lng: number; courierProfileId: string; recordedAt: string };
+type CourierLiveLocation = { lat: number; lng: number; recordedAt: string };
 
 type DashboardPayload = {
   actor: ActorInfo;
@@ -99,6 +100,7 @@ type DashboardPayload = {
   assignments: AssignmentRow[];
   events: EventRow[];
   courierLocations: Record<string, CourierLocation>;
+  courierLiveLocations: Record<string, CourierLiveLocation>;
   liveTracking: boolean;
   generatedAt: string;
 };
@@ -490,6 +492,7 @@ export default function DashboardWorkspace({ companyId, companyName, actorName, 
   const [events, setEvents] = useState<EventRow[]>([]);
   const [couriers, setCouriers] = useState<Courier[]>([]);
   const [courierLocations, setCourierLocations] = useState<Record<string, CourierLocation>>({});
+  const [courierLiveLocations, setCourierLiveLocations] = useState<Record<string, CourierLiveLocation>>({});
   const [liveTracking, setLiveTracking] = useState(false);
   const [company, setCompany] = useState<CompanyInfo | null>(null);
   const [actor, setActor] = useState<ActorInfo>({ id: "", email: actorEmail, displayName: actorName, role: actorRole });
@@ -566,6 +569,7 @@ export default function DashboardWorkspace({ companyId, companyName, actorName, 
       setEvents(Array.isArray(data.events) ? data.events : []);
       setCouriers(Array.isArray(data.couriers) ? data.couriers : []);
       setCourierLocations(data.courierLocations ?? {});
+      setCourierLiveLocations(data.courierLiveLocations ?? {});
       setLiveTracking(Boolean(data.liveTracking));
       setCompany(data.company ?? null);
       if (data.actor) setActor(data.actor);
@@ -1070,7 +1074,18 @@ export default function DashboardWorkspace({ companyId, companyName, actorName, 
       liveMarker.setPopup(new mapsApi.Popup({ offset: 12 }).setHTML(`<b>${escapeHtml(courier.name)}</b><br/>Ubicación en vivo<br/>${escapeHtml(orderCode(order.id))} · ${escapeHtml(order.customer_name)}`));
       liveMarkersRef.current.push(liveMarker);
     }
-  }, [mapsApi, mapReady, geoVisibleOrders, assignmentByOrder, courierById, courierLocations]);
+
+    // Ubicación en vivo del domiciliario (independiente de pedidos activos).
+    for (const courier of couriers) {
+      const location = courierLiveLocations[courier.id];
+      if (!location) continue;
+      const el = document.createElement("div");
+      el.className = "d-courier-live-marker";
+      const liveMarker = new mapsApi.Marker({ element: el, anchor: "center" }).setLngLat([location.lng, location.lat]).addTo(map);
+      liveMarker.setPopup(new mapsApi.Popup({ offset: 12 }).setHTML(`<b>${escapeHtml(courier.name)}</b><br/>Ubicación en vivo<br/>Actividad: ${escapeHtml(activityLabel(courier))}`));
+      liveMarkersRef.current.push(liveMarker);
+    }
+  }, [mapsApi, mapReady, geoVisibleOrders, assignmentByOrder, courierById, courierLocations, courierLiveLocations, couriers]);
 
   // Encuadre: al cargar, al aplicar/limpiar filtros y con "Centrar flota".
   useEffect(() => {
