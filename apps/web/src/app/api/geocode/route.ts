@@ -1,24 +1,27 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-// Geocodifica una dirección con Google Geocoding API.
+// Geocodifica una dirección (OpenStreetMap Nominatim, gratuito) para ubicar el destino.
 // Es best-effort: si no resuelve la dirección, reintenta con la ciudad; si tampoco, devuelve null.
 async function geocode(query: string): Promise<{ latitude: number; longitude: number; displayName: string } | null> {
-  const key = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
-  if (!key) return null;
   try {
-    const url = `https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(query)}&region=co&key=${encodeURIComponent(key)}`;
-    const response = await fetch(url, { signal: AbortSignal.timeout(6000) });
+    const response = await fetch(
+      `https://nominatim.openstreetmap.org/search?format=json&limit=1&addressdetails=0&q=${encodeURIComponent(query)}`,
+      {
+        headers: {
+          "User-Agent": "LogisticaAC/1.0 (logisticaac@gmail.com)",
+          "Accept-Language": "es",
+        },
+        signal: AbortSignal.timeout(6000),
+      },
+    );
     if (!response.ok) return null;
-    const data = (await response.json()) as {
-      status: string;
-      results?: Array<{ formatted_address?: string; geometry?: { location?: { lat?: number; lng?: number } } }>;
-    };
-    if (data.status !== "OK" || !data.results?.length) return null;
-    const result = data.results[0];
-    const latitude = result.geometry?.location?.lat;
-    const longitude = result.geometry?.location?.lng;
-    if (latitude == null || longitude == null) return null;
-    return { latitude, longitude, displayName: result.formatted_address ?? "" };
+    const data = (await response.json()) as Array<{ lat?: string; lon?: string; display_name?: string }>;
+    const first = Array.isArray(data) ? data[0] : null;
+    if (!first?.lat || !first?.lon) return null;
+    const latitude = Number(first.lat);
+    const longitude = Number(first.lon);
+    if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return null;
+    return { latitude, longitude, displayName: first.display_name ?? "" };
   } catch {
     return null;
   }

@@ -338,6 +338,7 @@ button, input { font: inherit; }
 .address-check .button { margin: 0; }
 .address-ok { color: #16794c; font-size: 12px; font-weight: 600; }
 .address-error { color: #c62828; font-size: 12px; font-weight: 600; }
+.d-courier-live-marker { width: 18px; height: 18px; border-radius: 50%; background: #3b82f6; border: 3px solid #1d4ed8; box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.25); }
 
 /* ===== Sidebar + tema (Dashboard) ===== */
 .d-sidebar {
