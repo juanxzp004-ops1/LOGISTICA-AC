@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 
 // Geocodifica una dirección (OpenStreetMap Nominatim) para ubicar el destino del pedido.
 // Es best-effort: si no resuelve la dirección, reintenta con la ciudad; si tampoco, devuelve null.
-async function geocode(query: string): Promise<{ latitude: number; longitude: number } | null> {
+async function geocode(query: string): Promise<{ latitude: number; longitude: number; displayName: string } | null> {
   try {
     const response = await fetch(
       `https://nominatim.openstreetmap.org/search?format=json&limit=1&addressdetails=0&q=${encodeURIComponent(query)}`,
@@ -15,13 +15,13 @@ async function geocode(query: string): Promise<{ latitude: number; longitude: nu
       },
     );
     if (!response.ok) return null;
-    const data = (await response.json()) as Array<{ lat?: string; lon?: string }>;
+    const data = (await response.json()) as Array<{ lat?: string; lon?: string; display_name?: string }>;
     const first = Array.isArray(data) ? data[0] : null;
     if (!first?.lat || !first?.lon) return null;
     const latitude = Number(first.lat);
     const longitude = Number(first.lon);
     if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return null;
-    return { latitude, longitude };
+    return { latitude, longitude, displayName: first.display_name ?? "" };
   } catch {
     return null;
   }

@@ -334,6 +334,10 @@ button, input { font: inherit; }
 .sub-state-active { background: #e6f6ee; color: #16794c; }
 .sub-state-past_due { background: #fff3e0; color: #b45309; }
 .sub-state-expired { background: #fdecea; color: #c62828; }
+.address-check { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 4px 0 8px; }
+.address-check .button { margin: 0; }
+.address-ok { color: #16794c; font-size: 12px; font-weight: 600; }
+.address-error { color: #c62828; font-size: 12px; font-weight: 600; }
 
 /* ===== Sidebar + tema (Dashboard) ===== */
 .d-sidebar {
