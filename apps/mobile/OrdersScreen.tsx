@@ -114,7 +114,7 @@ export default function OrdersScreen({ client, profile, onSignOut }: Props) {
   }, [client, stopForPremium]);
 
   const businessOrders = orders as Database["public"]["Tables"]["business_orders"]["Row"][];
-  const routable = !personal ? businessOrders.filter((o) => !["delivered", "not_delivered", "cancelled"].includes(o.status)) : [];
+  const routable = !personal ? businessOrders.filter((o) => o.status === "picked_up" || o.status === "in_transit") : [];
   const route = optimizeRoute(routable, coords);
   const routeDistance = route.reduce((sum, r) => sum + r.distanceMeters, 0);
   const routeById = new Map(route.map((r) => [r.order.id, r]));

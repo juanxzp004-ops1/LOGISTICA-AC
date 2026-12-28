@@ -7,11 +7,13 @@ export type LocationStatus = "loading" | "granted" | "denied" | "unavailable";
 export function useCurrentLocation(enabled = true) {
   const [coords, setCoords] = useState<Coordinates | null>(null);
   const [status, setStatus] = useState<LocationStatus>("loading");
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (!enabled) { setStatus("unavailable"); return; }
     let sub: Location.LocationSubscription | undefined;
     let active = true;
+    setStatus("loading");
     (async () => {
       try {
         const { status: permission } = await Location.requestForegroundPermissionsAsync();
@@ -30,7 +32,12 @@ export function useCurrentLocation(enabled = true) {
       }
     })();
     return () => { active = false; sub?.remove(); };
-  }, [enabled]);
+  }, [enabled, attempt]);
 
-  return { coords, status };
+  function retry() {
+    setCoords(null);
+    setAttempt((value) => value + 1);
+  }
+
+  return { coords, status, retry };
 }

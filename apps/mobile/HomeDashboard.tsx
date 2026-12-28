@@ -63,7 +63,7 @@ export default function HomeDashboard({ profile, orders, loading, loadError, onR
   const activeDelivery = activeDeliveryId
     ? (orders.find((o) => o.id === activeDeliveryId && (o.status === "picked_up" || o.status === "in_transit")) ?? null)
     : null;
-  const focus = activeDelivery ?? inProgress ?? pending[0] ?? null;
+  const focus = activeDelivery ?? inProgress ?? null;
 
   const today = new Date().toDateString();
   const deliveredToday = delivered.filter((o) => new Date(o.updated_at).toDateString() === today).length;
@@ -90,10 +90,7 @@ export default function HomeDashboard({ profile, orders, loading, loadError, onR
   function handlePrimaryAction() {
     if (!focus) return;
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    if (focus.status === "pending") {
-      setActiveDeliveryId(focus.id);
-      onChangeStatus(focus, "picked_up");
-    } else if (focus.status === "picked_up") {
+    if (focus.status === "picked_up") {
       onChangeStatus(focus, "in_transit");
     } else if (focus.status === "in_transit") {
       setActiveDeliveryId(null);
@@ -128,7 +125,7 @@ export default function HomeDashboard({ profile, orders, loading, loadError, onR
 
       <View style={styles.metricsRow}>
         <Metric value={pending.length} label="Pendiente de recoger" color={dk.orange} />
-        <Metric value={activeOrders.length} label="En reparto" color={dk.cyan} />
+        <Metric value={activeOrders.length} label="Pedidos recogidos" color={dk.cyan} />
         <Metric value={delivered.length} label="Entregados" color={dk.green} />
       </View>
 
@@ -167,7 +164,7 @@ export default function HomeDashboard({ profile, orders, loading, loadError, onR
           {focus.status !== "delivered" && focus.status !== "not_delivered" && focus.status !== "cancelled" && (
             <Pressable style={({ pressed }) => [styles.primaryAction, pressed && styles.pressed]} onPress={handlePrimaryAction}>
               <Text style={styles.primaryActionText}>
-                {focus.status === "pending" ? "Iniciar reparto" : focus.status === "picked_up" ? "En camino" : "Finalizar entrega"}
+                {focus.status === "picked_up" ? "En camino" : "Finalizar entrega"}
               </Text>
             </Pressable>
           )}
@@ -175,8 +172,8 @@ export default function HomeDashboard({ profile, orders, loading, loadError, onR
       ) : (
         <View style={styles.emptyCard}>
           <Ionicons name="cube-outline" size={26} color={dk.faint} />
-          <Text style={styles.emptyTitle}>Sin pedidos activos</Text>
-          <Text style={styles.emptyBody}>Cuando te asignen un pedido, aparecerá aquí con accesos rápidos.</Text>
+          <Text style={styles.emptyTitle}>Sin pedidos recogidos</Text>
+          <Text style={styles.emptyBody}>Aún no has recogido ningún paquete. Márcalo como «recogido» en Pedidos para iniciar el reparto.</Text>
         </View>
       )}
 

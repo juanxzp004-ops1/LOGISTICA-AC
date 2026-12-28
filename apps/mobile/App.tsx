@@ -8,6 +8,7 @@ import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { getAccountExperience, type AccountType, type CompanyRole, type Database } from "@logistica-ac/shared";
 import OrdersScreen from "./OrdersScreen";
 import { unregisterCurrentPushToken } from "./notifications";
+import LocationGate from "./LocationGate";
 
 type UserExperience = "courier_mobile" | "personal_mobile";
 type AuthenticatedUser = { name: string; experience: UserExperience; userId: string; membershipId?: string; companyName?: string; companyId?: string };
@@ -273,7 +274,13 @@ export default function App() {
             </Pressable>
           </View>
         ) : user && supabase ? (
-          <OrdersScreen client={supabase} profile={user} onSignOut={() => void signOut()} />
+          user.experience === "courier_mobile" ? (
+            <LocationGate>
+              <OrdersScreen client={supabase} profile={user} onSignOut={() => void signOut()} />
+            </LocationGate>
+          ) : (
+            <OrdersScreen client={supabase} profile={user} onSignOut={() => void signOut()} />
+          )
         ) : (
           <View style={styles.card}>
             <Text style={styles.eyebrow}>APLICACIÓN MÓVIL</Text>
