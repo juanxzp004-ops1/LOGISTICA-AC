@@ -17,6 +17,7 @@ type Props = {
   onRefresh: () => void;
   onOpenOrder: (order: Order) => void;
   onChangeStatus: (order: Order, status: "picked_up" | "in_transit" | "delivered") => void;
+  onGoToPending: () => void;
 };
 
 const dk = {
@@ -52,7 +53,7 @@ function initials(name: string) {
   return (parts.length > 1 ? parts[0][0] + parts[parts.length - 1][0] : parts[0]?.slice(0, 2) ?? "AC").toUpperCase();
 }
 
-export default function HomeDashboard({ profile, orders, loading, loadError, onRefresh, onOpenOrder, onChangeStatus }: Props) {
+export default function HomeDashboard({ profile, orders, loading, loadError, onRefresh, onOpenOrder, onChangeStatus, onGoToPending }: Props) {
   const { coords, status: locStatus } = useCurrentLocation();
   const [activeDeliveryId, setActiveDeliveryId] = useState<string | null>(null);
 
@@ -124,7 +125,7 @@ export default function HomeDashboard({ profile, orders, loading, loadError, onR
       </View>
 
       <View style={styles.metricsRow}>
-        <Metric value={pending.length} label="Pendiente de recoger" color={dk.orange} />
+        <Metric value={pending.length} label="Pendiente de recoger" color={dk.orange} onPress={onGoToPending} />
         <Metric value={activeOrders.length} label="Pedidos recogidos" color={dk.cyan} />
         <Metric value={delivered.length} label="Entregados" color={dk.green} />
       </View>
@@ -201,13 +202,13 @@ export default function HomeDashboard({ profile, orders, loading, loadError, onR
   );
 }
 
-function Metric({ value, label, color }: { value: number; label: string; color: string }) {
+function Metric({ value, label, color, onPress }: { value: number; label: string; color: string; onPress?: () => void }) {
   return (
-    <View style={[styles.metricCard, { borderColor: color + "55" }]}>
+    <Pressable accessibilityRole={onPress ? "button" : undefined} style={({ pressed }) => [styles.metricCard, { borderColor: color + "55" }, onPress && pressed && styles.pressed]} onPress={onPress} disabled={!onPress}>
       <View style={[styles.metricAccent, { backgroundColor: color }]} />
       <Text style={[styles.metricValue, { color }]}>{value}</Text>
       <Text style={styles.metricLabel}>{label}</Text>
-    </View>
+    </Pressable>
   );
 }
 
