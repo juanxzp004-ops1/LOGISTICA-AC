@@ -52,3 +52,7 @@ Desktop.ini
 # Configuración local de Supabase
 supabase/.temp/
 .supabase-local/
+
+# Artefactos del harness (no del proyecto)
+.dsh/
+.specify/
