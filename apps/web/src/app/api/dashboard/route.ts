@@ -33,7 +33,7 @@ export async function GET() {
   }
   const companyId: string = membership.company_id;
 
-  const [companyResult, membersResult, ordersResult, assignmentsResult, eventsResult, actorProfileResult] = await Promise.all([
+  const [companyResult, membersResult, ordersResult, assignmentsResult, eventsResult, pingsResult, subscriptionResult, actorProfileResult] = await Promise.all([
     db.from("companies")
       .select("id,name,legal_name,status,created_at,profiles!companies_created_by_fkey(display_name)")
       .eq("id", companyId)
@@ -58,10 +58,19 @@ export async function GET() {
       .eq("company_id", companyId)
       .order("created_at", { ascending: false })
       .limit(3000),
+    db.from("order_location_pings")
+      .select("order_id,courier_profile_id,lat,lng,recorded_at")
+      .eq("company_id", companyId)
+      .order("recorded_at", { ascending: false })
+      .limit(2000),
+    db.from("company_subscriptions")
+      .select("live_tracking,status,current_period_end")
+      .eq("company_id", companyId)
+      .maybeSingle(),
     db.from("profiles").select("display_name,phone").eq("id", user.id).maybeSingle(),
   ]);
 
-  const firstError = companyResult.error || membersResult.error || ordersResult.error || assignmentsResult.error || eventsResult.error;
+  const firstError = companyResult.error || membersResult.error || ordersResult.error || assignmentsResult.error || eventsResult.error || pingsResult.error || subscriptionResult.error;
   if (firstError) {
     return NextResponse.json({ error: `No se pudieron cargar los datos del dashboard: ${firstError.message}` }, { status: 500 });
   }
@@ -102,6 +111,27 @@ export async function GET() {
     };
   });
 
+  // Última ubicación del domiciliario por pedido (ordenada por recorded_at desc).
+  const courierLocations: Record<string, { lat: number; lng: number; courierProfileId: string; recordedAt: string }> = {};
+  for (const ping of (pingsResult.data ?? []) as any[]) {
+    if (!courierLocations[ping.order_id]) {
+      courierLocations[ping.order_id] = {
+        lat: ping.lat,
+        lng: ping.lng,
+        courierProfileId: ping.courier_profile_id,
+        recordedAt: ping.recorded_at,
+      };
+    }
+  }
+
+  const subscription = subscriptionResult.data as any;
+  const liveTracking = Boolean(
+    subscription?.live_tracking
+    && (subscription.status === "active" || subscription.status === "trialing")
+    && subscription.current_period_end
+    && new Date(subscription.current_period_end).getTime() > Date.now(),
+  );
+
   return NextResponse.json(
     {
       actor: {
@@ -122,6 +152,8 @@ export async function GET() {
       orders: ordersResult.data ?? [],
       assignments: assignmentsResult.data ?? [],
       events: eventsResult.data ?? [],
+      courierLocations,
+      liveTracking,
       generatedAt: new Date().toISOString(),
     },
     { headers: { "Cache-Control": "no-store" } },

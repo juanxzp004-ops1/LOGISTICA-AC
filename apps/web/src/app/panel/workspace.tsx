@@ -39,6 +39,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { getSupabaseBrowserClient } from "@/lib/supabase";
+import { useOrderLocationRealtime } from "@/lib/use-realtime";
 import VolumeChart from "./components/volume-chart";
 import UpgradeBanner from "./components/upgrade-banner";
 import Sidebar from "./components/sidebar";
@@ -88,6 +89,8 @@ type ActorInfo = {
   role: "owner" | "admin";
 };
 
+type CourierLocation = { lat: number; lng: number; courierProfileId: string; recordedAt: string };
+
 type DashboardPayload = {
   actor: ActorInfo;
   company: CompanyInfo;
@@ -95,6 +98,8 @@ type DashboardPayload = {
   orders: OrderRow[];
   assignments: AssignmentRow[];
   events: EventRow[];
+  courierLocations: Record<string, CourierLocation>;
+  liveTracking: boolean;
   generatedAt: string;
 };
 
@@ -489,6 +494,8 @@ export default function DashboardWorkspace({ companyId, companyName, actorName, 
   const [assignments, setAssignments] = useState<AssignmentRow[]>([]);
   const [events, setEvents] = useState<EventRow[]>([]);
   const [couriers, setCouriers] = useState<Courier[]>([]);
+  const [courierLocations, setCourierLocations] = useState<Record<string, CourierLocation>>({});
+  const [liveTracking, setLiveTracking] = useState(false);
   const [company, setCompany] = useState<CompanyInfo | null>(null);
   const [actor, setActor] = useState<ActorInfo>({ id: "", email: actorEmail, displayName: actorName, role: actorRole });
   const [showUpgrade, setShowUpgrade] = useState(showUpgradeBanner);
@@ -563,6 +570,8 @@ export default function DashboardWorkspace({ companyId, companyName, actorName, 
       setAssignments(Array.isArray(data.assignments) ? data.assignments : []);
       setEvents(Array.isArray(data.events) ? data.events : []);
       setCouriers(Array.isArray(data.couriers) ? data.couriers : []);
+      setCourierLocations(data.courierLocations ?? {});
+      setLiveTracking(Boolean(data.liveTracking));
       setCompany(data.company ?? null);
       if (data.actor) setActor(data.actor);
       if (!periodChosenRef.current) {
@@ -610,6 +619,19 @@ export default function DashboardWorkspace({ companyId, companyName, actorName, 
       setLoadError(result.error ?? "No se pudieron actualizar los datos.");
     }
   }, [loadData]);
+
+  // Realtime: actualiza la ubicación en vivo del domiciliario al llegar un ping.
+  useOrderLocationRealtime(companyId, liveTracking, (ping) => {
+    setCourierLocations((previous) => ({
+      ...previous,
+      [ping.order_id]: {
+        lat: ping.lat,
+        lng: ping.lng,
+        courierProfileId: ping.courier_profile_id,
+        recordedAt: ping.recorded_at,
+      },
+    }));
+  });
 
   /* ---------- Efectos: carga inicial, ticker, temporizadores ---------- */
   useEffect(() => {
@@ -1023,7 +1045,27 @@ export default function DashboardWorkspace({ companyId, companyName, actorName, 
       marker.addTo(group);
       markerRefs.current.set(order.id, marker);
     }
-  }, [leaflet, mapReady, geoVisibleOrders, assignmentByOrder, courierById]);
+
+    // Ubicación en vivo del domiciliario (último ping por pedido).
+    for (const order of geoVisibleOrders) {
+      const location = courierLocations[order.id];
+      if (!location) continue;
+      const courierId = assignmentByOrder.get(order.id);
+      const courier = courierId ? courierById.get(courierId) ?? null : null;
+      if (!courier) continue;
+      const liveMarker = L.circleMarker([location.lat, location.lng], {
+        radius: 9,
+        color: "#1d4ed8",
+        weight: 3,
+        fillColor: "#3b82f6",
+        fillOpacity: 0.95,
+      }).bindPopup(
+        `<b>${escapeHtml(courier.name)}</b><br/>Ubicación en vivo<br/>${escapeHtml(orderCode(order.id))} · ${escapeHtml(order.customer_name)}`,
+        { maxWidth: 260, closeButton: true, autoPan: true },
+      );
+      liveMarker.addTo(group);
+    }
+  }, [leaflet, mapReady, geoVisibleOrders, assignmentByOrder, courierById, courierLocations]);
 
   // Encuadre: al cargar, al aplicar/limpiar filtros y con "Centrar flota".
   useEffect(() => {

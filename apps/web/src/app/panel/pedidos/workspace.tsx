@@ -326,7 +326,12 @@ function OrdersPanel({ db, companyId, companyName }: { db: NonNullable<ReturnTyp
   async function saveOrder() {
     const args = { p_customer_name: form.customer_name, p_customer_phone: form.customer_phone, p_address: form.address, p_neighborhood: form.neighborhood, p_city: form.city, p_instructions: form.delivery_instructions, p_description: form.description, p_amount: Number(form.amount_to_collect), p_method: form.payment_method, p_payment: form.payment_status };
     if (!form.customer_name.trim() || !form.customer_phone.trim() || !form.address.trim() || !form.city.trim() || !form.description.trim() || !Number.isFinite(Number(form.amount_to_collect)) || Number(form.amount_to_collect) < 0) { setMessage("Completa los campos obligatorios y usa un valor a cobrar igual o mayor que cero."); return; }
-    await run(() => editing && current ? db.rpc("edit_business_order", { p_order: current.id, ...args }) : db.rpc("create_business_order", { p_company: companyId, ...args }).then(({ error }) => ({ error })), editing ? "Pedido actualizado." : "Pedido creado.");
+    let coords: { latitude: number | null; longitude: number | null } = { latitude: null, longitude: null };
+    try {
+      const response = await fetch("/api/geocode", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ address: form.address, city: form.city }) });
+      if (response.ok) { const data = await response.json(); coords = { latitude: data.latitude ?? null, longitude: data.longitude ?? null }; }
+    } catch { /* sin geocodificación, el pedido se guarda sin coordenadas */ }
+    await run(() => editing && current ? db.rpc("edit_business_order", { p_order: current.id, ...args, p_latitude: coords.latitude, p_longitude: coords.longitude }) : db.rpc("create_business_order", { p_company: companyId, ...args, p_latitude: coords.latitude, p_longitude: coords.longitude }).then(({ error }) => ({ error })), editing ? "Pedido actualizado." : "Pedido creado.");
   }
   async function assignCourier() {
     if (!current || !assign) return;
