@@ -92,9 +92,12 @@ export default function HomePage() {
         setLinkStatus("checking");
         // Strip one-time values before async work so a second effect cannot consume them again.
         window.history.replaceState({}, document.title, "/");
+        // Red de seguridad: si algo queda colgado, nunca se queda en "Validando…".
+        setTimeout(() => setLinkStatus((current) => (current === "checking" ? "expired" : current)), 20000);
       }
       if (hasAuthError) {
         setBusy(true);
+        setLinkStatus("idle");
         // Auth may have consumed this one-time link on an earlier click. Resume
         // from the verified session if it is still persisted in this browser.
         const { data: { user } } = await supabase!.auth.getUser();
@@ -141,6 +144,7 @@ export default function HomePage() {
         const { error } = await supabase!.auth.setSession({ access_token: accessToken, refresh_token: refreshToken });
         if (error) { failLink(); return; }
       }
+      setLinkStatus("idle");
       if (otpType === "recovery" && accessToken) {
         window.history.replaceState({}, document.title, "/");
         setResetPassword(true);
