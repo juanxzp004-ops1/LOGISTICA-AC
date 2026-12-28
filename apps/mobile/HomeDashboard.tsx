@@ -1,9 +1,9 @@
 import { useMemo, useState } from "react";
-import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Linking, Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import type { Database } from "@logistica-ac/shared";
-import { statusLabels } from "./mobile-ui";
+import { paymentMethodLabel, paymentStatusLabel, statusLabels } from "./mobile-ui";
 import { formatDistance, optimizeRoute } from "./route";
 import { useCurrentLocation } from "./useLocation";
 import RealMap from "./RealMap";
@@ -14,6 +14,7 @@ type Props = {
   orders: Order[];
   loading: boolean;
   loadError: string;
+  busy: boolean;
   onRefresh: () => void;
   onOpenOrder: (order: Order) => void;
   onChangeStatus: (order: Order, status: "picked_up" | "in_transit" | "delivered") => void;
@@ -53,9 +54,10 @@ function initials(name: string) {
   return (parts.length > 1 ? parts[0][0] + parts[parts.length - 1][0] : parts[0]?.slice(0, 2) ?? "AC").toUpperCase();
 }
 
-export default function HomeDashboard({ profile, orders, loading, loadError, onRefresh, onOpenOrder, onChangeStatus, onGoToPending }: Props) {
+export default function HomeDashboard({ profile, orders, loading, loadError, busy, onRefresh, onOpenOrder, onChangeStatus, onGoToPending }: Props) {
   const { coords, status: locStatus } = useCurrentLocation();
   const [activeDeliveryId, setActiveDeliveryId] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState(false);
 
   const pending = orders.filter((o) => o.status === "pending");
   const activeOrders = orders.filter((o) => o.status === "picked_up" || o.status === "in_transit");
@@ -94,9 +96,15 @@ export default function HomeDashboard({ profile, orders, loading, loadError, onR
     if (focus.status === "picked_up") {
       onChangeStatus(focus, "in_transit");
     } else if (focus.status === "in_transit") {
-      setActiveDeliveryId(null);
-      onChangeStatus(focus, "delivered");
+      setConfirming(true);
     }
+  }
+
+  function confirmDelivery() {
+    if (!focus) return;
+    setConfirming(false);
+    setActiveDeliveryId(null);
+    onChangeStatus(focus, "delivered");
   }
 
   function call(phone: string) { void Linking.openURL(`tel:${phone.replace(/\s+/g, "")}`); }
@@ -198,6 +206,33 @@ export default function HomeDashboard({ profile, orders, loading, loadError, onR
           <Text style={styles.chartFooterText}>Efectividad {effectiveness}% · {delivered.length} entregados</Text>
         </View>
       </View>
+
+      <Modal visible={confirming} transparent animationType="slide" onRequestClose={() => setConfirming(false)}>
+        <View style={styles.modalBackdrop}>
+          <Pressable style={styles.modalDismiss} onPress={() => setConfirming(false)} />
+          <View style={styles.modalSheet}>
+            <View style={styles.modalHandle} />
+            <Text style={styles.modalTitle}>Confirmar entrega</Text>
+            {focus && (
+              <>
+                <InfoRow label="Persona que recibe" value={focus.customer_name} />
+                <InfoRow label="Teléfono" value={focus.customer_phone} />
+                <InfoRow label="Dirección" value={[focus.address, focus.neighborhood, focus.city].filter(Boolean).join(", ")} />
+                <InfoRow label="Descripción" value={focus.description} />
+                {!!focus.delivery_instructions && <InfoRow label="Indicaciones" value={focus.delivery_instructions} />}
+                <InfoRow label="Pago" value={`${paymentMethodLabel(focus.payment_method)} · ${paymentStatusLabel(focus.payment_status)}`} />
+                <InfoRow label="Valor a cobrar" value={Number(focus.amount_to_collect).toLocaleString("es-CO", { style: "currency", currency: "COP", maximumFractionDigits: 0 })} />
+              </>
+            )}
+            <Pressable accessibilityRole="button" style={({ pressed }) => [styles.modalConfirm, pressed && styles.pressed]} onPress={confirmDelivery} disabled={busy}>
+              {busy ? <ActivityIndicator color="#0A1424" /> : <Text style={styles.modalConfirmText}>Confirmar entrega</Text>}
+            </Pressable>
+            <Pressable accessibilityRole="button" style={styles.modalCancel} onPress={() => setConfirming(false)} disabled={busy}>
+              <Text style={styles.modalCancelText}>Cancelar</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -218,6 +253,15 @@ function QuickAction({ icon, label, color, onPress }: { icon: any; label: string
       <Ionicons name={icon} size={18} color={color} />
       <Text style={[styles.quickLabel, { color }]}>{label}</Text>
     </Pressable>
+  );
+}
+
+function InfoRow({ label, value }: { label: string; value: string }) {
+  return (
+    <View style={styles.infoRow}>
+      <Text style={styles.infoLabel}>{label}</Text>
+      <Text style={styles.infoValue}>{value}</Text>
+    </View>
   );
 }
 
@@ -279,4 +323,16 @@ const styles = StyleSheet.create({
   chartFooter: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 12, paddingTop: 10, borderTopWidth: 1, borderTopColor: dk.border },
   chartFooterDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: dk.green },
   chartFooterText: { color: dk.muted, fontSize: 10, fontWeight: "700" },
+  modalBackdrop: { flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(6,11,22,0.6)" },
+  modalDismiss: { flex: 1 },
+  modalSheet: { padding: 18, paddingBottom: 26, borderTopLeftRadius: 24, borderTopRightRadius: 24, backgroundColor: dk.card, borderWidth: 1, borderColor: dk.border },
+  modalHandle: { alignSelf: "center", width: 40, height: 4, borderRadius: 2, backgroundColor: dk.border, marginBottom: 12 },
+  modalTitle: { color: dk.text, fontSize: 18, fontWeight: "900", marginBottom: 6 },
+  infoRow: { flexDirection: "row", justifyContent: "space-between", gap: 12, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: dk.border },
+  infoLabel: { color: dk.muted, fontSize: 11, fontWeight: "700" },
+  infoValue: { flex: 1, color: dk.text, fontSize: 12, fontWeight: "800", textAlign: "right" },
+  modalConfirm: { marginTop: 16, minHeight: 48, alignItems: "center", justifyContent: "center", borderRadius: 14, backgroundColor: dk.orange },
+  modalConfirmText: { color: "#0A1424", fontSize: 14, fontWeight: "900" },
+  modalCancel: { marginTop: 10, minHeight: 44, alignItems: "center", justifyContent: "center", borderRadius: 14, borderWidth: 1, borderColor: dk.border },
+  modalCancelText: { color: dk.muted, fontSize: 13, fontWeight: "800" },
 });

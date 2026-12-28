@@ -63,7 +63,7 @@ function distanceMeters(lat1: number, lng1: number, lat2: number, lng2: number):
 export default function OrdersScreen({ client, profile, onSignOut }: Props) {
   const personal = profile.experience === "personal_mobile";
   const [tab, setTab] = useState<MobileTab>("home");
-  const [statusFilter, setStatusFilter] = useState<"all" | "pending">("all");
+  const [statusFilter, setStatusFilter] = useState<"all" | "pending" | "picked" | "delivered">("all");
   const [profileName, setProfileName] = useState(profile.name);
   const [newProfileName, setNewProfileName] = useState("");
   const [orders, setOrders] = useState<Order[]>([]);
@@ -410,14 +410,19 @@ export default function OrdersScreen({ client, profile, onSignOut }: Props) {
     operationInProgress.current = true;
     setBusy(true);
     setMessage("");
+    const previousStatus = orders.find((o) => o.id === order.id)?.status;
+    setOrders((prev) => prev.map((o) => (o.id === order.id ? { ...o, status } : o)));
     try {
       const { error } = await client.rpc("set_business_order_status", { p_order: order.id, p_status: status });
-      if (error) showMessage(`No se pudo actualizar el pedido: ${error.message}`, "error");
-      else {
+      if (error) {
+        setOrders((prev) => prev.map((o) => (o.id === order.id ? { ...o, status: previousStatus ?? o.status } : o)));
+        showMessage(`No se pudo actualizar el pedido: ${error.message}`, "error");
+      } else {
         showMessage(`Pedido actualizado: ${statusLabels[status].toLocaleLowerCase("es-CO")}.`, "success");
-        await refresh();
+        await refresh(true);
       }
     } catch {
+      setOrders((prev) => prev.map((o) => (o.id === order.id ? { ...o, status: previousStatus ?? o.status } : o)));
       showMessage("No se pudo actualizar el estado por un problema de conexión. Inténtalo de nuevo.", "error");
     } finally {
       operationInProgress.current = false;
@@ -541,19 +546,23 @@ export default function OrdersScreen({ client, profile, onSignOut }: Props) {
 
   function renderOrderList() {
     const loadingState = renderLoadState();
-    const filteredOrders = statusFilter === "all" ? displayOrders : displayOrders.filter((order) => order.status === "pending");
+    const statusFilterSets: Record<string, string[]> = {
+      pending: ["pending"],
+      picked: ["picked_up", "in_transit"],
+      delivered: ["delivered"],
+    };
+    const filteredOrders = statusFilter === "all" ? displayOrders : displayOrders.filter((order) => statusFilterSets[statusFilter].includes(order.status));
     return (
       <>
         <View style={styles.sectionHeading}>
           <View style={{ flex: 1 }}><Text style={styles.eyebrow}>{personal ? "TU ESPACIO PERSONAL" : "TU JORNADA"}</Text><Text style={styles.pageTitle}>{personal ? "Mis pedidos" : "Pedidos asignados"}</Text></View>
           {personal && !creating && !editing && <Pressable accessibilityRole="button" style={styles.addButton} onPress={startCreate}><Text style={styles.addButtonText}>+ Crear</Text></Pressable>}
         </View>
-        {!personal && statusFilter !== "all" && (
-          <View style={styles.filterBar}>
-            <Text style={styles.filterBarText}>Mostrando solo pendientes por recoger</Text>
-            <Pressable accessibilityRole="button" style={styles.clearFilterButton} onPress={() => setStatusFilter("all")}>
-              <Text style={styles.clearFilterText}>Limpiar filtro</Text>
-            </Pressable>
+        {!personal && (
+          <View style={styles.filterTabs}>
+            <FilterTab label="Pendientes por recoger" count={pendingOrders.length} active={statusFilter === "pending"} onPress={() => setStatusFilter(statusFilter === "pending" ? "all" : "pending")} />
+            <FilterTab label="Pedidos recogidos" count={activeOrders.length} active={statusFilter === "picked"} onPress={() => setStatusFilter(statusFilter === "picked" ? "all" : "picked")} />
+            <FilterTab label="Pedidos entregados" count={deliveredOrders.length} active={statusFilter === "delivered"} onPress={() => setStatusFilter(statusFilter === "delivered" ? "all" : "delivered")} />
           </View>
         )}
         {!personal && route.length > 0 && (
@@ -565,7 +574,7 @@ export default function OrdersScreen({ client, profile, onSignOut }: Props) {
         {(creating || editing) ? renderPersonalForm() : (
           <>
             {loadingState}
-            {!loading && !loadError && filteredOrders.length === 0 && <EmptyState title={personal ? "Aún no tienes pedidos" : "No hay pedidos pendientes"} body={personal ? "Cuando crees un pedido, aparecerá aquí." : statusFilter === "pending" ? "No tienes pedidos por recoger en este momento." : "Los nuevos pedidos que te asignen aparecerán en esta lista."} />}
+            {!loading && !loadError && filteredOrders.length === 0 && <EmptyState title={personal ? "Aún no tienes pedidos" : "Sin resultados"} body={personal ? "Cuando crees un pedido, aparecerá aquí." : statusFilter === "pending" ? "No tienes pedidos por recoger en este momento." : statusFilter === "picked" ? "No tienes pedidos recogidos." : statusFilter === "delivered" ? "No tienes pedidos entregados." : "Los nuevos pedidos que te asignen aparecerán en esta lista."} />}
             {!loading && !loadError && filteredOrders.map((order) => (
               <Pressable key={order.id} accessibilityRole="button" style={[styles.orderCard, selectedId === order.id && styles.orderCardSelected]} onPress={() => openOrder(order)}>
                 <View style={styles.orderCardTop}>
@@ -701,7 +710,7 @@ export default function OrdersScreen({ client, profile, onSignOut }: Props) {
         {isDarkHome ? (
           <>
             <BrandHeader dark />
-            <HomeDashboard profile={profile} orders={orders as any} loading={loading} loadError={loadError} onRefresh={refresh} onOpenOrder={openOrder} onChangeStatus={changeHomeOrderStatus} onGoToPending={() => { setTab("orders"); setStatusFilter("pending"); }} />
+            <HomeDashboard profile={profile} orders={orders as any} loading={loading} loadError={loadError} busy={busy} onRefresh={refresh} onOpenOrder={openOrder} onChangeStatus={changeHomeOrderStatus} onGoToPending={() => { setTab("orders"); setStatusFilter("pending"); }} />
           </>
         ) : (
           <>
@@ -733,6 +742,15 @@ export default function OrdersScreen({ client, profile, onSignOut }: Props) {
 
 function InfoLine({ label, value }: { label: string; value: string }) {
   return <View style={styles.infoLine}><Text style={styles.infoLabel}>{label}</Text><Text style={styles.infoValue}>{value}</Text></View>;
+}
+
+function FilterTab({ label, count, active, onPress }: { label: string; count: number; active: boolean; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" style={({ pressed }) => [styles.filterTab, active && styles.filterTabActive, pressed && styles.pressed]} onPress={onPress}>
+      <Text style={[styles.filterTabLabel, active && styles.filterTabLabelActive]}>{label}</Text>
+      <Text style={[styles.filterTabCount, active && styles.filterTabCountActive]}>{count}</Text>
+    </Pressable>
+  );
 }
 
 function MetricCard({ value, label, accent }: { value: number; label: string; accent: string }) {
@@ -878,10 +896,13 @@ const styles = StyleSheet.create({
   routeBannerText: { flex: 1, color: palette.navy, fontSize: 11, fontWeight: "800" },
   seqBadge: { width: 22, height: 22, alignItems: "center", justifyContent: "center", marginRight: 8, borderRadius: 11, backgroundColor: palette.cyan },
   seqBadgeText: { color: palette.white, fontSize: 11, fontWeight: "900" },
-  filterBar: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 10, paddingHorizontal: 12, paddingVertical: 10, borderRadius: 13, backgroundColor: "#FFF3EC", borderWidth: 1, borderColor: "#F9D5BC" },
-  filterBarText: { flex: 1, color: "#9b4310", fontSize: 11, fontWeight: "700" },
-  clearFilterButton: { paddingHorizontal: 11, paddingVertical: 7, borderRadius: 10, backgroundColor: palette.orange },
-  clearFilterText: { color: palette.white, fontSize: 11, fontWeight: "900" },
+  filterTabs: { flexDirection: "row", gap: 8, marginTop: 12 },
+  filterTab: { flex: 1, paddingVertical: 11, paddingHorizontal: 6, borderRadius: 13, backgroundColor: palette.white, borderWidth: 1, borderColor: palette.border, alignItems: "center" },
+  filterTabActive: { backgroundColor: palette.orange, borderColor: palette.orange },
+  filterTabLabel: { color: palette.muted, fontSize: 10, fontWeight: "800", textAlign: "center" },
+  filterTabLabelActive: { color: palette.white },
+  filterTabCount: { marginTop: 3, color: palette.navy, fontSize: 16, fontWeight: "900" },
+  filterTabCountActive: { color: palette.white },
   pickupButton: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, marginTop: 11, minHeight: 42, borderRadius: 12, backgroundColor: palette.orange },
   pickupButtonText: { color: "#0A1424", fontSize: 12, fontWeight: "900" },
   pressed: { opacity: 0.7 },
