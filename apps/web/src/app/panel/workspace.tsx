@@ -974,22 +974,7 @@ export default function DashboardWorkspace({ companyId, companyName, actorName, 
       try {
         const mapInstance = new maplibregl.Map({
           container: mapContainerRef.current,
-          style: {
-            version: 8,
-            sources: {
-              osm: {
-                type: "raster",
-                tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
-                tileSize: 256,
-                attribution: "© OpenStreetMap",
-              },
-              routes: { type: "geojson", data: { type: "FeatureCollection", features: [] } },
-            },
-            layers: [
-              { id: "osm", type: "raster", source: "osm" },
-              { id: "routes-line", type: "line", source: "routes", paint: { "line-color": "#FF6B00", "line-width": 4, "line-opacity": 0.85 } },
-            ],
-          },
+          style: "https://tiles.openfreemap.org/styles/liberty",
           center: [-75.5812, 6.2442],
           zoom: 12,
           attributionControl: { compact: true },
@@ -997,7 +982,11 @@ export default function DashboardWorkspace({ companyId, companyName, actorName, 
         mapInstance.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
         mapInstanceRef.current = mapInstance;
         setMapsApi(maplibregl);
-        setMapReady((token) => token + 1);
+        mapInstance.on("load", () => {
+          mapInstance.addSource("routes", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+          mapInstance.addLayer({ id: "routes-line", type: "line", source: "routes", paint: { "line-color": "#FF6B00", "line-width": 4, "line-opacity": 0.85 } });
+          setMapReady((token) => token + 1);
+        });
         window.setTimeout(() => { mapInstance.resize(); }, 260);
       } catch {
         if (!cancelled) setMapError(true);
