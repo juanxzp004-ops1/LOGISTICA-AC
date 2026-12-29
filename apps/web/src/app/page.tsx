@@ -6,7 +6,7 @@ import Link from "next/link";
 import { getAccountExperience, type AccountType, type CompanyRole } from "@logistica-ac/shared";
 import { getSupabaseBrowserClient } from "@/lib/supabase";
 import ExpiredLinkCard from "@/components/expired-link-card";
-import BrandLogo from "@/components/brand-logo";
+import "./login.css";
 
 type SignedInProfile = {
   name: string;
@@ -18,6 +18,7 @@ export default function HomePage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [passwordConfirmation, setPasswordConfirmation] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [invitedDisplayName, setInvitedDisplayName] = useState("");
   const [invitedPhone, setInvitedPhone] = useState("");
   const [profile, setProfile] = useState<SignedInProfile | null>(null);
@@ -322,100 +323,209 @@ export default function HomePage() {
   }
 
   return (
-    <main className="page-shell">
+    <main className="login-container">
       <section className="brand-panel" aria-label="Identidad LOGÍSTICA A&C">
-        <div className="brand-logo-card">
-          <BrandLogo className="brand-logo" src="/brand/logo-web.png" alt="LOGÍSTICA A&C · Conectando caminos" />
+        <div className="brand-content">
+          <div className="logo-container">
+            <svg className="logo-box" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M50 15L15 32.5V67.5L50 85L85 67.5V32.5L50 15Z" stroke="#FFFFFF" strokeWidth="5" strokeLinejoin="round"/>
+              <path d="M15 32.5L50 50L85 32.5" stroke="#FFFFFF" strokeWidth="4" strokeLinejoin="round"/>
+              <path d="M50 50V85" stroke="#FFFFFF" strokeWidth="4" strokeLinejoin="round"/>
+              <path d="M35 68L45 42H50L53 52" stroke="#FFFFFF" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round"/>
+              <path d="M38 58H48" stroke="#FFFFFF" strokeWidth="4"/>
+              <path d="M68 45C63 42 55 45 55 53C55 61 63 64 68 61" stroke="#F7931E" strokeWidth="6" strokeLinecap="round"/>
+            </svg>
+            <div className="logo-text">
+              <span className="logo-title">LOGISTICA</span>
+              <span className="logo-sub">A&amp;C <span className="logo-tagline">CONECTANDO CAMINOS</span></span>
+            </div>
+          </div>
+          <div className="headline-container">
+            <h1>CONEXIÓN EXACTA,<br />ENTREGA PERFECTA.</h1>
+            <p className="subtitle">Una operación clara para cada empresa y cada entrega.</p>
+          </div>
+          <div className="network-map">
+            <svg viewBox="0 0 400 200" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M50 150 L120 120 L220 140 L320 100 L370 120" stroke="#F7931E" strokeWidth="3" strokeDasharray="4 4"/>
+              <path d="M80 180 L180 130 L260 90 L340 70" stroke="#00D2FF" strokeWidth="2"/>
+              <path d="M120 120 L180 70 L280 110 L320 100" stroke="#F7931E" strokeWidth="2"/>
+              <circle cx="50" cy="150" r="6" fill="#F7931E"/>
+              <circle cx="120" cy="120" r="5" fill="#00D2FF"/>
+              <circle cx="180" cy="130" r="6" fill="#F7931E"/>
+              <circle cx="260" cy="90" r="5" fill="#00D2FF"/>
+              <circle cx="320" cy="100" r="7" fill="#F7931E"/>
+              <g transform="translate(140, 115)">
+                <rect width="22" height="12" rx="2" fill="#FFFFFF"/>
+                <rect x="16" y="2" width="6" height="10" fill="#F7931E"/>
+                <circle cx="5" cy="12" r="2" fill="#131B2D"/>
+                <circle cx="17" cy="12" r="2" fill="#131B2D"/>
+              </g>
+              <g transform="translate(230, 85)">
+                <circle cx="4" cy="8" r="2" fill="#F7931E"/>
+                <circle cx="14" cy="8" r="2" fill="#F7931E"/>
+                <path d="M4 8 L7 3 L12 3 L14 8" stroke="#FFFFFF" strokeWidth="2"/>
+                <rect x="3" y="1" width="5" height="5" rx="1" fill="#00D2FF"/>
+              </g>
+            </svg>
+          </div>
+          <div className="features-footer">
+            <span>• Monitoreo en Tiempo Real</span>
+            <span>• Control de Flota</span>
+            <span>• Gestión de Entregas</span>
+          </div>
         </div>
-        <h1>CONEXIÓN EXACTA,<br />ENTREGA PERFECTA.</h1>
-        <p className="brand-copy">Una operación clara para cada empresa y cada entrega.</p>
       </section>
 
       <section className="form-panel">
+        <div className="form-card">
+          <div className="mobile-logo">
+            <svg className="logo-box" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M50 15L15 32.5V67.5L50 85L85 67.5V32.5L50 15Z" stroke="#131B2D" strokeWidth="6" strokeLinejoin="round"/>
+              <path d="M68 45C63 42 55 45 55 53C55 61 63 64 68 61" stroke="#F7931E" strokeWidth="7" strokeLinecap="round"/>
+            </svg>
+            <div className="logo-text">
+              <span className="logo-title" style={{ color: "#131B2D" }}>LOGISTICA</span>
+              <span className="logo-sub">A&amp;C</span>
+            </div>
+          </div>
+
         {acceptedCompany ? (
-          <div className="card">
+          <>
             <span className="status-dot" />
             <p className="eyebrow">INVITACIÓN ACEPTADA</p>
             <h2>¡Bienvenido!</h2>
             <p className="muted">Gracias por aceptar la invitación de {acceptedCompany}, ya puedes ingresar a la app móvil.</p>
-          </div>
+          </>
         ) : resetPassword ? (
-          <div className="card">
+          <>
             <p className="eyebrow">NUEVA CONTRASEÑA</p>
             <h2>Establece tu contraseña</h2>
             <p className="muted">Escribe y confirma tu nueva contraseña para completar la recuperación.</p>
-            <form onSubmit={completeReset} className="login-form">
-              <label htmlFor="reset-password">Nueva contraseña</label>
-              <input id="reset-password" type="password" autoComplete="new-password" required minLength={6} value={password} onChange={(event) => setPassword(event.target.value)} />
-              <label htmlFor="reset-password-confirm">Repite la contraseña</label>
-              <input id="reset-password-confirm" type="password" autoComplete="new-password" required minLength={6} value={passwordConfirmation} onChange={(event) => setPasswordConfirmation(event.target.value)} />
-              <button className="button" type="submit" disabled={busy}>{busy ? "Guardando…" : "Guardar nueva contraseña"}</button>
+            <form onSubmit={completeReset}>
+              <div className="input-group">
+                <label htmlFor="reset-password">Nueva contraseña</label>
+                <input id="reset-password" type="password" autoComplete="new-password" required minLength={6} value={password} onChange={(event) => setPassword(event.target.value)} />
+              </div>
+              <div className="input-group">
+                <label htmlFor="reset-password-confirm">Repite la contraseña</label>
+                <input id="reset-password-confirm" type="password" autoComplete="new-password" required minLength={6} value={passwordConfirmation} onChange={(event) => setPasswordConfirmation(event.target.value)} />
+              </div>
+              <button className="btn-primary" type="submit" disabled={busy}>{busy ? "Guardando…" : "Guardar nueva contraseña"}</button>
             </form>
             {message && <p className="message" role="status">{message}</p>}
-          </div>
+          </>
         ) : invitationSetup ? (
-          <div className="card">
+          <>
             <p className="eyebrow">ACTIVACIÓN DE CUENTA</p>
             <h2>Completa tu perfil</h2>
             <p className="muted">El correo fue verificado. Escribe tu nombre real y crea una contraseña para completar la invitación.</p>
-            <form onSubmit={completeInvitation} className="login-form">
-              <label htmlFor="invite-name">Nombre completo</label>
-              <input id="invite-name" type="text" autoComplete="name" required minLength={2} maxLength={100} value={invitedDisplayName} onChange={(event) => setInvitedDisplayName(event.target.value)} />
-              <label htmlFor="invite-phone">Teléfono de contacto</label>
-              <input id="invite-phone" type="tel" autoComplete="tel" required inputMode="tel" minLength={7} maxLength={20} value={invitedPhone} onChange={(event) => setInvitedPhone(event.target.value)} />
-              <label htmlFor="invite-password">Nueva contraseña</label>
-              <input id="invite-password" type="password" autoComplete="new-password" required minLength={6} value={password} onChange={(event) => setPassword(event.target.value)} />
-              <label htmlFor="invite-password-confirm">Repite la contraseña</label>
-              <input id="invite-password-confirm" type="password" autoComplete="new-password" required minLength={6} value={passwordConfirmation} onChange={(event) => setPasswordConfirmation(event.target.value)} />
-              <button className="button" type="submit" disabled={busy}>{busy ? "Guardando perfil y activando…" : "Guardar nombre, contraseña y aceptar"}</button>
+            <form onSubmit={completeInvitation}>
+              <div className="input-group">
+                <label htmlFor="invite-name">Nombre completo</label>
+                <input id="invite-name" type="text" autoComplete="name" required minLength={2} maxLength={100} value={invitedDisplayName} onChange={(event) => setInvitedDisplayName(event.target.value)} />
+              </div>
+              <div className="input-group">
+                <label htmlFor="invite-phone">Teléfono de contacto</label>
+                <input id="invite-phone" type="tel" autoComplete="tel" required inputMode="tel" minLength={7} maxLength={20} value={invitedPhone} onChange={(event) => setInvitedPhone(event.target.value)} />
+              </div>
+              <div className="input-group">
+                <label htmlFor="invite-password">Nueva contraseña</label>
+                <input id="invite-password" type="password" autoComplete="new-password" required minLength={6} value={password} onChange={(event) => setPassword(event.target.value)} />
+              </div>
+              <div className="input-group">
+                <label htmlFor="invite-password-confirm">Repite la contraseña</label>
+                <input id="invite-password-confirm" type="password" autoComplete="new-password" required minLength={6} value={passwordConfirmation} onChange={(event) => setPasswordConfirmation(event.target.value)} />
+              </div>
+              <button className="btn-primary" type="submit" disabled={busy}>{busy ? "Guardando perfil y activando…" : "Guardar nombre, contraseña y aceptar"}</button>
             </form>
             {message && <p className="message" role="alert">{message}</p>}
-          </div>
+          </>
         ) : profile ? (
-          <div className="card">
+          <>
             <span className="status-dot" />
             <p className="eyebrow">SESIÓN EMPRESARIAL</p>
             <h2>Hola, {profile.name}</h2>
             <p className="muted">Acceso verificado para el rol {profile.role === "owner" ? "propietario" : "administrador"}.</p>
             <p className="notice">La conexión de autenticación está lista. Los módulos de gestión se incorporarán en los siguientes bloques.</p>
-            <button className="button secondary" onClick={signOut}>Cerrar sesión</button>
-          </div>
+            <button className="btn-secondary" onClick={signOut}>Cerrar sesión</button>
+          </>
         ) : (
-          <div className="card">
+          <>
             {showResend ? (
               <>
                 <p className="eyebrow">REENVÍO DE INVITACIÓN</p>
                 <h2>Reenviar invitación</h2>
                 <p className="muted">Si el enlace de tu invitación venció o ya se usó, escribe tu correo y te reenviamos un enlace nuevo.</p>
-                <form onSubmit={requestResend} className="login-form">
-                  <label htmlFor="resend-email">Correo de tu invitación</label>
-                  <input id="resend-email" type="email" autoComplete="email" required value={resendEmail} onChange={(event) => setResendEmail(event.target.value)} />
-                  <button className="button" type="submit" disabled={resendBusy}>{resendBusy ? "Reenviando…" : "Reenviar invitación"}</button>
-                  <button type="button" className="button secondary" onClick={() => { setShowResend(false); setResendMsg(""); }}>Volver a iniciar sesión</button>
+                <form onSubmit={requestResend}>
+                  <div className="input-group">
+                    <label htmlFor="resend-email">Correo de tu invitación</label>
+                    <input id="resend-email" type="email" autoComplete="email" required value={resendEmail} onChange={(event) => setResendEmail(event.target.value)} />
+                  </div>
+                  <button className="btn-primary" type="submit" disabled={resendBusy}>{resendBusy ? "Reenviando…" : "Reenviar invitación"}</button>
+                  <button type="button" className="btn-secondary" onClick={() => { setShowResend(false); setResendMsg(""); }}>Volver a iniciar sesión</button>
                 </form>
                 {resendMsg && <p className="message" role="status">{resendMsg}</p>}
               </>
             ) : (
               <>
-                <p className="eyebrow">PORTAL EMPRESARIAL</p>
+                <div className="badge-portal">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+                  PORTAL EMPRESARIAL
+                </div>
                 <h2>Iniciar sesión</h2>
-                <p className="muted">Ingresa con la cuenta empresarial creada por LOGÍSTICA A&amp;C.</p>
-                <form onSubmit={signIn} className="login-form">
-                  <label htmlFor="email">Correo electrónico</label>
-                  <input id="email" type="email" autoComplete="username" required value={email} onChange={(event) => setEmail(event.target.value)} />
-                  <label htmlFor="password">Contraseña</label>
-                  <input id="password" type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} />
-                  <button className="button" type="submit" disabled={busy}>{busy ? "Verificando…" : "Entrar a la plataforma"}</button>
+                <p className="form-desc">Ingresa con la cuenta empresarial creada por LOGISTICA A&amp;C</p>
+                <form onSubmit={signIn}>
+                  <div className="input-group">
+                    <label htmlFor="email">Correo electrónico</label>
+                    <div className="input-wrapper">
+                      <span className="input-icon">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline></svg>
+                      </span>
+                      <input id="email" type="email" placeholder="usuario@empresa.com" autoComplete="username" required value={email} onChange={(event) => setEmail(event.target.value)} />
+                    </div>
+                  </div>
+                  <div className="input-group">
+                    <div className="label-row">
+                      <label htmlFor="password">Contraseña</label>
+                      <Link href="/recuperar" className="forgot-link">¿Olvidaste tu contraseña?</Link>
+                    </div>
+                    <div className="input-wrapper">
+                      <span className="input-icon">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+                      </span>
+                      <input id="password" type={showPassword ? "text" : "password"} placeholder="••••••••••••" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} />
+                      <button type="button" className="toggle-password" onClick={() => setShowPassword((v) => !v)} aria-label={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"}>
+                        {showPassword ? (
+                          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg>
+                        ) : (
+                          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                  <div className="remember-me">
+                    <label className="checkbox-container">
+                      <input type="checkbox" name="remember" />
+                      Mantener sesión iniciada
+                    </label>
+                  </div>
+                  <button type="submit" className="btn-primary" disabled={busy}>
+                    {busy ? "Verificando…" : "Entrar a la plataforma"}
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
+                  </button>
                 </form>
-                <Link href="/recuperar" className="forgot-link">¿Olvidaste tu contraseña?</Link>
-                <button type="button" className="forgot-link" onClick={() => setShowResend(true)}>¿No llegó tu invitación? Solicita reenvío</button>
+                <button type="button" className="link-button" onClick={() => setShowResend(true)}>¿No llegó tu invitación? Solicita reenvío</button>
                 {message && <p className="message" role="status">{message}</p>}
                 {!supabase && <p className="setup-note">Para conectar este formulario a Supabase, configura la URL y la clave pública del proyecto. No se guardan claves dentro del código.</p>}
+                <div className="form-footer">
+                  <a href="mailto:logisticaac@gmail.com" className="support-link">¿Problemas para ingresar? Contactar soporte</a>
+                  <p className="copyright">LOGISTICA A&amp;C © Todos los derechos reservados • Conectando Caminos</p>
+                </div>
               </>
             )}
-          </div>
+          </>
         )}
-        <p className="footer-note">Acceso protegido por Supabase Auth y las políticas RLS de la base de datos.</p>
+        </div>
       </section>
     </main>
   );
