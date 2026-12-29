@@ -45,8 +45,7 @@ export default async function RastreoPage({ params }: { params: Promise<{ token:
     <main className="rp-shell">
       <div className="rp-card track-card">
         <div className="rp-brand">
-          <span className="rp-brand-mark"><BrandLogo className="rp-brand-logo" /></span>
-          <span className="rp-brand-name">LOGÍSTICA A&amp;C</span>
+          <BrandLogo className="rp-brand-logo" src="/brand/logo-web.png" alt="LOGÍSTICA A&C" />
         </div>
         <h1 className="rp-title">Rastreo de pedido</h1>
 

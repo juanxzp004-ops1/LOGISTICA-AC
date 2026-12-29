@@ -324,8 +324,9 @@ export default function HomePage() {
   return (
     <main className="page-shell">
       <section className="brand-panel" aria-label="Identidad LOGÍSTICA A&C">
-        <div className="brand-mark"><BrandLogo className="brand-logo" /></div>
-        <p className="eyebrow">LOGÍSTICA A&amp;C</p>
+        <div className="brand-logo-card">
+          <BrandLogo className="brand-logo" src="/brand/logo-web.png" alt="LOGÍSTICA A&C · Conectando caminos" />
+        </div>
         <h1>CONEXIÓN EXACTA,<br />ENTREGA PERFECTA.</h1>
         <p className="brand-copy">Una operación clara para cada empresa y cada entrega.</p>
       </section>

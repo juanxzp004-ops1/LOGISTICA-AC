@@ -82,11 +82,8 @@ export default function Sidebar({
       >
         <div className="d-sidebar-head">
           <Link href="/panel" className="d-brand" aria-label="LOGÍSTICA A&C — Panel" onClick={() => setMobileOpen(false)}>
-            <span className="d-brand-mark"><BrandLogo className="d-brand-logo" /></span>
-            <span className="d-sidebar-brand-text">
-              <span className="d-brand-title">LOGÍSTICA A&amp;C</span>
-              <span className="d-brand-tag">CONEXIÓN EXACTA, ENTREGA PERFECTA</span>
-            </span>
+            <span className="d-brand-wide"><BrandLogo className="d-brand-logo" src="/brand/logo-web.png" alt="LOGÍSTICA A&C" /></span>
+            <span className="d-brand-compact"><BrandLogo className="d-brand-logo-compact" src="/brand/logo-app.png" alt="LOGÍSTICA A&C" /></span>
           </Link>
         </div>
 
