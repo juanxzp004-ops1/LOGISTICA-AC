@@ -262,9 +262,7 @@ export default function HomePage() {
       data: { ...user.user_metadata, display_name: invitedDisplayName.trim(), phone, logistica_invitation_setup: false },
     });
     if (passwordError) { setMessage(passwordError.message); setBusy(false); return; }
-    const { error: profileError } = await supabase.from("profiles").update({ display_name: invitedDisplayName.trim(), phone }).eq("id", user.id);
-    if (profileError) { setMessage(`No se pudo guardar el nombre en tu perfil: ${profileError.message}. La invitación aún no se ha aceptado; vuelve a intentarlo.`); setBusy(false); return; }
-    const { data: membershipId, error: acceptError } = await (supabase as any).rpc("accept_my_company_invitation");
+    const { data: membershipId, error: acceptError } = await (supabase as any).rpc("accept_my_company_invitation", { p_display_name: invitedDisplayName.trim(), p_phone: phone });
     if (acceptError) {
       await supabase.auth.signOut();
       setMessage(acceptError.message || "La invitación no está vigente o no corresponde a este correo.");
