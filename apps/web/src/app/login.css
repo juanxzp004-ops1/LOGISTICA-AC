@@ -120,95 +120,21 @@
   line-height: 1.5;
 }
 
-/* ===== Mapa 3D de la red logística ===== */
+/* ===== Mapa isométrico 3D de la ciudad logística ===== */
 .map3d {
-  --mx: 0;
-  --my: 0;
   position: relative;
   width: 100%;
-  aspect-ratio: 640 / 340;
-  perspective: 1100px;
-  perspective-origin: 50% 42%;
+  aspect-ratio: 800 / 480;
   overflow: hidden;
   border-radius: 16px;
   border: 1px solid rgba(255, 255, 255, 0.08);
-  background:
-    radial-gradient(circle at 50% 28%, rgba(247, 147, 30, 0.16), transparent 60%),
-    radial-gradient(circle at 76% 80%, rgba(41, 185, 215, 0.12), transparent 56%),
-    linear-gradient(160deg, #0c1629, #0a1120);
-  isolation: isolate;
+  background: #050b16;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
 }
-
-.map3d-glow {
-  position: absolute;
-  left: 50%;
-  top: 56%;
-  width: 78%;
-  height: 46%;
-  transform: translate(-50%, -50%);
-  background: radial-gradient(ellipse at center, rgba(247, 147, 30, 0.22), transparent 70%);
-  filter: blur(10px);
-  pointer-events: none;
-}
-
-.map3d-scene {
-  position: absolute;
-  inset: 0;
-  transform-style: preserve-3d;
-  transform:
-    rotateX(calc(55deg + var(--my) * -9deg))
-    rotateZ(calc(-30deg + var(--mx) * 12deg))
-    scale(0.88);
-  transition: transform 0.2s ease-out;
-  will-change: transform;
-}
-
-.map3d-plane {
-  position: absolute;
-  inset: 0;
-  border-radius: 16px;
-  overflow: hidden;
-  background: linear-gradient(160deg, #12233c 0%, #0c1a2e 100%);
-  border: 1px solid rgba(247, 147, 30, 0.3);
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45), 0 30px 60px rgba(0, 0, 0, 0.45);
-  transform-style: preserve-3d;
-}
-.map3d-plane svg {
+.map3d-svg {
   width: 100%;
   height: 100%;
   display: block;
-}
-
-.map3d-slab {
-  position: absolute;
-  inset: 0;
-  border-radius: 16px;
-  border: 1px solid rgba(255, 255, 255, 0.05);
-  pointer-events: none;
-}
-.map3d-slab-1 { transform: translateZ(-10px); background: #0c1930; }
-.map3d-slab-2 { transform: translateZ(-20px); background: #091426; }
-.map3d-slab-3 { transform: translateZ(-30px); background: #07101f; }
-
-/* Puntos flotantes sobre los nodos (profundidad 3D) */
-.map3d-float {
-  position: absolute;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #ffc46b;
-  box-shadow: 0 0 12px 3px rgba(247, 147, 30, 0.75);
-  pointer-events: none;
-  animation: lc-float 3.6s ease-in-out infinite;
-}
-.map3d-float-a { left: 56.25%; top: 24.1%; transform: translate(-50%, -50%) translateZ(46px); }
-.map3d-float-b { left: 85.6%; top: 32.4%; transform: translate(-50%, -50%) translateZ(40px); animation-delay: 0.8s; }
-.map3d-float-c { left: 61.25%; top: 74.1%; transform: translate(-50%, -50%) translateZ(44px); animation-delay: 1.4s; background: #7fd8ea; box-shadow: 0 0 12px 3px rgba(41, 185, 215, 0.75); }
-.map3d-float-d { left: 28.1%; top: 84.1%; transform: translate(-50%, -50%) translateZ(36px); animation-delay: 2s; background: #7fd8ea; box-shadow: 0 0 12px 3px rgba(41, 185, 215, 0.75); }
-
-@keyframes lc-float {
-  0%, 100% { opacity: 0.65; }
-  50% { opacity: 1; }
 }
 
 /* Destello de luz que recorre el mapa */
@@ -226,7 +152,7 @@
   60%, 100% { background-position: -80% 0; }
 }
 
-/* Animaciones del mapa (rutas en movimiento + nodos pulsantes) */
+/* Animaciones del mapa */
 @keyframes lc-dash {
   to { stroke-dashoffset: -76; }
 }
@@ -234,14 +160,14 @@
   animation: lc-dash 4s linear infinite;
 }
 @keyframes lc-pulse {
-  0%, 100% { opacity: 0.75; }
-  50% { opacity: 0.3; }
+  0%, 100% { opacity: 0.95; }
+  50% { opacity: 0.5; }
 }
-.lc-node-pulse {
+.lc-route-solid {
   animation: lc-pulse 2.8s ease-in-out infinite;
 }
 @media (prefers-reduced-motion: reduce) {
-  .lc-route-dash, .lc-node-pulse, .map3d-float, .map3d-sheen { animation: none; }
+  .lc-route-dash, .lc-route-solid, .map3d-sheen { animation: none; }
 }
 
 /* Características */
