@@ -49,7 +49,7 @@ const TONES: Record<(typeof TONE_KEYS)[number], { top: string; right: string; fr
 const BUILDINGS: Array<{ x: number; y: number; w: number; d: number; h: number; tone: (typeof TONE_KEYS)[number] }> = [];
 for (let i = 0; i < 6; i++) {
   for (let j = 0; j < 6; j++) {
-    if ((i === 2 || i === 3) && (j === 2 || j === 3)) continue; // centro libre (moto)
+    if ((i === 2 || i === 3) && (j === 2 || j === 3)) continue; // intersección central libre
     if ((i * 7 + j * 13) % 9 === 0) continue; // algunas celdas vacías
     const cx = CELLS[i];
     const cy = CELLS[j];
@@ -135,106 +135,6 @@ function Pin({ x, y, color = "#F7931E" }: { x: number; y: number; color?: string
   );
 }
 
-// ===== Moto de reparto + conductor =====
-function MotoRider() {
-  return (
-    <g transform="translate(400, 262)">
-      {/* sombra de contacto */}
-      <ellipse cx="0" cy="10" rx="104" ry="20" fill="rgba(0,0,0,0.5)" filter="url(#blur-md)" />
-
-      {/* ===== RUEDA TRASERA ===== */}
-      <g transform="translate(-50, -32)">
-        <circle r="25" fill="#0a1320" />
-        <circle r="25" fill="none" stroke="#31455f" strokeWidth="5" />
-        <circle r="15" fill="#415872" />
-        <circle r="15" fill="none" stroke="#60789a" strokeWidth="1.5" />
-        {[0, 60, 120, 180, 240, 300].map((a) => (
-          <line key={a} x1="0" y1="0" x2={15 * Math.cos((a * Math.PI) / 180)} y2={15 * Math.sin((a * Math.PI) / 180)} stroke="#60789a" strokeWidth="1.4" opacity="0.7" />
-        ))}
-        <circle r="4.5" fill="#0a1320" />
-        <circle r="4.5" fill="none" stroke="#7f96b0" strokeWidth="1" />
-      </g>
-
-      {/* ===== RUEDA DELANTERA ===== */}
-      <g transform="translate(54, -32)">
-        <circle r="25" fill="#0a1320" />
-        <circle r="25" fill="none" stroke="#31455f" strokeWidth="5" />
-        <circle r="15" fill="#415872" />
-        <circle r="15" fill="none" stroke="#60789a" strokeWidth="1.5" />
-        {[0, 60, 120, 180, 240, 300].map((a) => (
-          <line key={a} x1="0" y1="0" x2={15 * Math.cos((a * Math.PI) / 180)} y2={15 * Math.sin((a * Math.PI) / 180)} stroke="#60789a" strokeWidth="1.4" opacity="0.7" />
-        ))}
-        <circle r="4.5" fill="#0a1320" />
-        <circle r="4.5" fill="none" stroke="#7f96b0" strokeWidth="1" />
-      </g>
-
-      {/* guardabarros delantero */}
-      <path d="M30 -58 A24 24 0 0 1 70 -30" fill="none" stroke="#d96412" strokeWidth="9" strokeLinecap="round" />
-
-      {/* chasis / bastidor */}
-      <path d="M-46 -26 L-26 -30 L8 -30 L34 -30 L50 -34" stroke="#3a4d66" strokeWidth="7" strokeLinecap="round" fill="none" />
-
-      {/* escape */}
-      <path d="M-14 -26 L-48 -24" stroke="#6b7a90" strokeWidth="6" strokeLinecap="round" />
-      <circle cx="-50" cy="-24" r="3.5" fill="#8a9bb3" />
-
-      {/* motor */}
-      <path d="M-22 -30 L4 -30 L10 -22 L-16 -22 Z" fill="url(#metal)" />
-
-      {/* carrocería (carena naranja con sombreado) */}
-      <path d="M-58 -34 C-60 -48 -50 -60 -34 -62 L-10 -64 C-2 -64 4 -60 5 -52 L8 -42 L24 -36 L30 -28 L12 -24 L-14 -26 L-36 -24 Z" fill="url(#moto-body)" />
-      <path d="M-50 -34 C-52 -46 -44 -58 -32 -61 L-12 -62 C-4 -62 2 -58 4 -50 L6 -42 L10 -40 L-6 -46 L-28 -52 Z" fill="#ffffff" opacity="0.22" />
-      <path d="M-14 -26 L-36 -24 L-34 -40 L-8 -42 Z" fill="#c95311" opacity="0.85" />
-
-      {/* asiento */}
-      <path d="M-52 -68 L-18 -72 L-12 -64 L-44 -60 Z" fill="url(#seat)" />
-
-      {/* depósito */}
-      <path d="M-6 -66 L18 -62 L26 -48 L2 -44 Z" fill="url(#moto-body)" />
-
-      {/* horquilla delantera */}
-      <line x1="54" y1="-32" x2="34" y2="-72" stroke="#546a86" strokeWidth="7" strokeLinecap="round" />
-
-      {/* manillar */}
-      <line x1="16" y1="-78" x2="44" y2="-74" stroke="#c9d4e2" strokeWidth="5" strokeLinecap="round" />
-      <circle cx="44" cy="-74" r="3" fill="#0a1320" />
-      {/* espejo retrovisor */}
-      <line x1="42" y1="-76" x2="50" y2="-88" stroke="#8a9bb3" strokeWidth="2.5" strokeLinecap="round" />
-      <ellipse cx="51" cy="-90" rx="4" ry="2.5" fill="#3a4d66" />
-
-      {/* faro */}
-      <circle cx="40" cy="-58" r="13" fill="#FFE9A8" opacity="0.3" filter="url(#glow)" />
-      <circle cx="40" cy="-58" r="7" fill="#FFE9A8" />
-      <circle cx="40" cy="-58" r="3" fill="#fff" />
-      {/* luz trasera */}
-      <circle cx="-58" cy="-40" r="4" fill="#ff5b5b" />
-      <circle cx="-58" cy="-40" r="7" fill="#ff5b5b" opacity="0.3" />
-
-      {/* ===== CONDUCTOR ===== */}
-      {/* pierna */}
-      <path d="M-32 -60 L-12 -42 L8 -30" stroke="#1d2a42" strokeWidth="13" strokeLinecap="round" strokeLinejoin="round" fill="none" />
-      <ellipse cx="11" cy="-25" rx="9" ry="5" fill="#0a1320" />
-      {/* torso */}
-      <path d="M-42 -66 C-42 -84 -34 -98 -20 -100 L-4 -98 C6 -94 8 -80 2 -66 Z" fill="url(#rider-torso)" />
-      {/* chaleco naranja con cinta reflectante */}
-      <path d="M-36 -70 C-36 -86 -28 -96 -16 -97 L-2 -94 C4 -88 4 -78 0 -70 Z" fill="url(#moto-body)" />
-      <path d="M-34 -80 L-2 -80 L-1 -74 L-33 -74 Z" fill="#eafffb" opacity="0.8" />
-      {/* brazo */}
-      <path d="M-10 -90 L14 -78 L32 -74" stroke="#1d2a42" strokeWidth="10" strokeLinecap="round" strokeLinejoin="round" fill="none" />
-      <circle cx="34" cy="-74" r="5" fill="#0a1320" />
-      {/* casco */}
-      <circle cx="-8" cy="-116" r="16" fill="url(#helmet)" />
-      <circle cx="-8" cy="-116" r="16" fill="none" stroke="#c9d4e2" strokeWidth="1.5" />
-      <path d="M-3 -126 C8 -126 15 -119 15 -111 C15 -104 9 -99 4 -102 L-4 -109 Z" fill="#0f1b2e" />
-      <path d="M-20 -116 A16 16 0 0 0 -20 -92 L-12 -96 A8 8 0 0 1 -12 -112 Z" fill="#ffb454" opacity="0.35" />
-      {/* mochila de reparto */}
-      <rect x="-62" y="-102" width="26" height="36" rx="7" fill="url(#moto-body)" />
-      <rect x="-58" y="-96" width="18" height="9" rx="3" fill="#ffffff" opacity="0.85" />
-      <rect x="-58" y="-80" width="13" height="3" rx="1.5" fill="#131B2D" opacity="0.5" />
-    </g>
-  );
-}
-
 export default function LoginMap3D() {
   const ref = useRef<HTMLDivElement>(null);
 
@@ -259,7 +159,7 @@ export default function LoginMap3D() {
       onMouseMove={onMove}
       onMouseLeave={onLeave}
       role="img"
-      aria-label="Ciudad logística isométrica 3D con rutas, camiones y moto de reparto"
+      aria-label="Ciudad logística isométrica 3D con rutas y camiones de reparto"
     >
       <svg className="map3d-svg" viewBox="0 0 800 480" xmlns="http://www.w3.org/2000/svg">
         <defs>
@@ -315,36 +215,12 @@ export default function LoginMap3D() {
             <stop offset="0" stopColor="#35506f" />
             <stop offset="1" stopColor="#122034" />
           </linearGradient>
-          <linearGradient id="metal" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#6b7f98" />
-            <stop offset="1" stopColor="#3c4f68" />
-          </linearGradient>
-          <linearGradient id="moto-body" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#ffb04a" />
-            <stop offset="1" stopColor="#e2701a" />
-          </linearGradient>
-          <linearGradient id="seat" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#1a273c" />
-            <stop offset="1" stopColor="#0c1626" />
-          </linearGradient>
-          <linearGradient id="rider-torso" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#2a3a58" />
-            <stop offset="1" stopColor="#141f33" />
-          </linearGradient>
-          <radialGradient id="helmet" cx="35%" cy="30%" r="80%">
-            <stop offset="0" stopColor="#ffffff" />
-            <stop offset="1" stopColor="#c7d2e0" />
-          </radialGradient>
-
           <filter id="glow" x="-60%" y="-60%" width="220%" height="220%">
             <feGaussianBlur stdDeviation="2.5" result="b" />
             <feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
           </filter>
           <filter id="blur-sm" x="-60%" y="-60%" width="220%" height="220%">
             <feGaussianBlur stdDeviation="2" />
-          </filter>
-          <filter id="blur-md" x="-60%" y="-60%" width="220%" height="220%">
-            <feGaussianBlur stdDeviation="4" />
           </filter>
         </defs>
 
@@ -459,8 +335,6 @@ export default function LoginMap3D() {
           <Pin key={`pin-${i}`} x={px} y={py} />
         ))}
 
-        {/* moto + conductor (centro) */}
-        <MotoRider />
       </svg>
       <div className="map3d-sheen" aria-hidden="true" />
     </div>
