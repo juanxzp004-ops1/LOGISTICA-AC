@@ -6,6 +6,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { LayoutDashboard, Package, Users, Building2, Wallet, BarChart3, ShieldCheck, Bell, LogOut, Menu, X } from "lucide-react";
 import { getSupabaseBrowserClient } from "@/lib/supabase";
 import ThemeToggle from "./theme-toggle";
+import BrandLogo from "@/components/brand-logo";
+import SidebarNotifications from "@/components/sidebar-notifications";
 
 const NAV = [
   { href: "/panel", label: "Dashboard", icon: LayoutDashboard },
@@ -80,7 +82,7 @@ export default function Sidebar({
       >
         <div className="d-sidebar-head">
           <Link href="/panel" className="d-brand" aria-label="LOGÍSTICA A&C — Panel" onClick={() => setMobileOpen(false)}>
-            <span className="d-brand-mark">A&amp;C</span>
+            <span className="d-brand-mark"><BrandLogo className="d-brand-logo" /></span>
             <span className="d-sidebar-brand-text">
               <span className="d-brand-title">LOGÍSTICA A&amp;C</span>
               <span className="d-brand-tag">CONEXIÓN EXACTA, ENTREGA PERFECTA</span>
@@ -126,11 +128,7 @@ export default function Sidebar({
               {openMenu === "notifications" && notificationsContent}
             </div>
           ) : (
-            <div className="d-sidebar-link d-sidebar-notif" aria-label={`Notificaciones${unreadCount ? ` (${unreadCount} sin leer)` : ""}`}>
-              <Bell size={18} aria-hidden="true" />
-              <span className="d-sidebar-link-text">Notificaciones</span>
-              {unreadCount > 0 && <span className="d-notif-badge">{unreadCount}</span>}
-            </div>
+            <SidebarNotifications />
           )}
 
           {onToggleMenu && profileContent !== undefined ? (

@@ -6,6 +6,7 @@ import Link from "next/link";
 import { getAccountExperience, type AccountType, type CompanyRole } from "@logistica-ac/shared";
 import { getSupabaseBrowserClient } from "@/lib/supabase";
 import ExpiredLinkCard from "@/components/expired-link-card";
+import BrandLogo from "@/components/brand-logo";
 
 type SignedInProfile = {
   name: string;
@@ -323,7 +324,7 @@ export default function HomePage() {
   return (
     <main className="page-shell">
       <section className="brand-panel" aria-label="Identidad LOGÍSTICA A&C">
-        <div className="brand-mark">A&amp;C</div>
+        <div className="brand-mark"><BrandLogo className="brand-logo" /></div>
         <p className="eyebrow">LOGÍSTICA A&amp;C</p>
         <h1>CONEXIÓN EXACTA,<br />ENTREGA PERFECTA.</h1>
         <p className="brand-copy">Una operación clara para cada empresa y cada entrega.</p>

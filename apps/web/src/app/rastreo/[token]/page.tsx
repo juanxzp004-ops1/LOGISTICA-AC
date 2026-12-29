@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
+import BrandLogo from "@/components/brand-logo";
 
 export const metadata: Metadata = { title: "Rastreo de pedido · LOGÍSTICA A&C" };
 
@@ -44,7 +45,7 @@ export default async function RastreoPage({ params }: { params: Promise<{ token:
     <main className="rp-shell">
       <div className="rp-card track-card">
         <div className="rp-brand">
-          <span className="rp-brand-mark">A&amp;C</span>
+          <span className="rp-brand-mark"><BrandLogo className="rp-brand-logo" /></span>
           <span className="rp-brand-name">LOGÍSTICA A&amp;C</span>
         </div>
         <h1 className="rp-title">Rastreo de pedido</h1>

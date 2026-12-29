@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import Link from "next/link";
+import BrandLogo from "@/components/brand-logo";
 
 type Step = 1 | 2 | 3;
 
@@ -152,7 +153,7 @@ export default function ForgotPasswordCard() {
   return (
     <div className="rp-card">
       <div className="rp-brand">
-        <span className="rp-brand-mark">A&amp;C</span>
+        <span className="rp-brand-mark"><BrandLogo className="rp-brand-logo" /></span>
         <span className="rp-brand-name">LOGÍSTICA A&amp;C</span>
       </div>
       <h1 className="rp-title">Recuperar contraseña</h1>
