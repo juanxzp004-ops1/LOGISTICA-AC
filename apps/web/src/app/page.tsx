@@ -1,12 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { getAccountExperience, type AccountType, type CompanyRole } from "@logistica-ac/shared";
 import { getSupabaseBrowserClient } from "@/lib/supabase";
 import ExpiredLinkCard from "@/components/expired-link-card";
 import LoginMap3D from "@/components/login-map-3d";
+import LoginTransitionOverlay from "@/components/login-transition-overlay";
+import { useAuthTransition } from "@/hooks/use-auth-transition";
 import "./login.css";
 
 type SignedInProfile = {
@@ -37,6 +39,7 @@ export default function HomePage() {
   const authReturnStarted = useRef(false);
   const supabase = getSupabaseBrowserClient();
   const router = useRouter();
+  const { show, phase, start, skip } = useAuthTransition();
 
   async function loadProfile(userId: string): Promise<boolean> {
     if (!supabase) return false;
@@ -114,7 +117,7 @@ export default function HomePage() {
         if (user) {
           const { data: membership } = await supabase!.from("company_memberships").select("role").eq("user_id", user.id).eq("is_active", true).maybeSingle();
           if (membership) {
-            if (membership.role === "owner" || membership.role === "admin") router.replace("/panel");
+            if (membership.role === "owner" || membership.role === "admin") start();
             else setMessage("La invitación ya fue aceptada. Esta cuenta de domiciliario debe continuar desde la aplicación Android.");
             setBusy(false);
             return;
@@ -125,7 +128,7 @@ export default function HomePage() {
             const { data: refreshed } = await supabase!.auth.getUser();
             if (refreshed.user) {
               const allowed = await loadProfile(refreshed.user.id);
-              if (allowed) router.replace("/panel");
+              if (allowed) start();
               else setMessage("La invitación se aceptó. Los domiciliarios deben ingresar desde la aplicación Android.");
             }
             setBusy(false);
@@ -181,7 +184,7 @@ export default function HomePage() {
       const { data } = await supabase!.auth.getUser();
       if (data.user) {
         const allowed = await loadProfile(data.user.id);
-        if (allowed) router.replace("/panel");
+        if (allowed) start();
       }
       if (authReturn) setBusy(false);
     }
@@ -210,7 +213,7 @@ export default function HomePage() {
 
     const allowed = await loadProfile(data.user.id);
     setBusy(false);
-    if (allowed) router.replace("/panel");
+    if (allowed) start();
   }
 
   async function signOut() {
@@ -308,8 +311,10 @@ export default function HomePage() {
     setResendBusy(false);
   }
 
+  let content: ReactNode;
+
   if (linkStatus === "checking") {
-    return (
+    content = (
       <main className="page-shell page-shell-plain">
         <div className="plain-card" role="status">
           <span className="spinner" aria-hidden="true" />
@@ -317,13 +322,10 @@ export default function HomePage() {
         </div>
       </main>
     );
-  }
-
-  if (linkStatus === "expired") {
-    return <ExpiredLinkCard companyName={expiredCompany} />;
-  }
-
-  return (
+  } else if (linkStatus === "expired") {
+    content = <ExpiredLinkCard companyName={expiredCompany} />;
+  } else {
+    content = (
     <main className="login-container">
       <section className="brand-panel" aria-label="Identidad LOGÍSTICA A&C">
         <div className="brand-content">
@@ -506,5 +508,13 @@ export default function HomePage() {
         </div>
       </section>
     </main>
+    );
+  }
+
+  return (
+    <>
+      {content}
+      {show && <LoginTransitionOverlay phase={phase} onSkip={skip} />}
+    </>
   );
 }

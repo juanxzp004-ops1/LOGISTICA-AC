@@ -1,0 +1,126 @@
+/* ===== Transición post-login (4.5s) ===== */
+
+.auth-transition {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--lc-navy, #131B2D);
+  overflow: hidden;
+  opacity: 1;
+  transition: opacity 0.4s ease;
+}
+
+.auth-transition__map {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(1rem, 4vw, 2.5rem);
+  opacity: 1;
+  transform: scale(1);
+  transition: opacity 0.55s ease, transform 0.65s ease;
+}
+
+.auth-transition__map .map3d {
+  width: min(720px, 88%);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.45);
+}
+
+.auth-transition__logo {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6rem;
+  text-align: center;
+  opacity: 0;
+  transform: translateY(14px) scale(0.96);
+  transition: opacity 0.5s ease, transform 0.6s ease;
+  pointer-events: none;
+}
+
+.auth-transition__mark {
+  width: 84px;
+  height: 84px;
+  filter: drop-shadow(0 12px 32px rgba(247, 147, 30, 0.4));
+}
+
+.auth-transition__title {
+  margin: 0;
+  font-family: var(--lc-font, 'Inter', -apple-system, sans-serif);
+  font-size: clamp(1.6rem, 4vw, 2.4rem);
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #ffffff;
+}
+
+.auth-transition__tagline {
+  margin: 0;
+  font-family: var(--lc-font, 'Inter', -apple-system, sans-serif);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.34em;
+  color: var(--lc-orange, #F7931E);
+}
+
+.auth-transition__skip {
+  position: absolute;
+  bottom: 2rem;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0.6rem 1.4rem;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.82);
+  font-family: var(--lc-font, 'Inter', -apple-system, sans-serif);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease;
+  z-index: 3;
+}
+
+.auth-transition__skip:hover {
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+}
+
+/* ---- Fases ---- */
+.auth-transition--map .auth-transition__map {
+  opacity: 1;
+  transform: scale(1);
+}
+.auth-transition--map .auth-transition__logo {
+  opacity: 0;
+  transform: translateY(14px) scale(0.96);
+}
+
+.auth-transition--logo .auth-transition__map {
+  opacity: 0;
+  transform: scale(1.06);
+}
+.auth-transition--logo .auth-transition__logo {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+.auth-transition--close {
+  opacity: 0;
+}
+.auth-transition--close .auth-transition__map,
+.auth-transition--close .auth-transition__logo {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-transition__map,
+  .auth-transition__logo {
+    transition: none;
+  }
+}

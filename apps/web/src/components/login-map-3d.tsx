@@ -19,7 +19,19 @@ function pts(...ps: P[]): string {
   return ps.map((p) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(" ");
 }
 
-// Caja isométrica (cara superior + cara derecha + cara frontal)
+// Proyección local (para vehículos dibujados alrededor de su origen)
+function liso(x: number, y: number, z = 0): P {
+  return [(x - y) * KX, (x + y) * KY - z * KZ];
+}
+
+function lpts(...ps: Array<[number, number, number]>): string {
+  return ps.map(([x, y, z]) => {
+    const p = liso(x, y, z);
+    return `${p[0].toFixed(1)},${p[1].toFixed(1)}`;
+  }).join(" ");
+}
+
+// Caja isométrica global
 function Box({
   x, y, w, d, h, top, right, front, z = 0,
 }: {
@@ -31,6 +43,22 @@ function Box({
       <polygon points={pts(iso(x + w, y, z + h), iso(x + w, y + d, z + h), iso(x + w, y + d, z), iso(x + w, y, z))} fill={right} />
       <polygon points={pts(iso(x, y + d, z + h), iso(x + w, y + d, z + h), iso(x + w, y + d, z), iso(x, y + d, z))} fill={front} />
       <polygon points={pts(iso(x, y, z + h), iso(x + w, y, z + h), iso(x + w, y + d, z + h), iso(x, y + d, z + h))} fill={top} />
+    </g>
+  );
+}
+
+// Caja isométrica local
+function LBox({
+  x, y, w, d, h, top, right, front, z = 0,
+}: {
+  x: number; y: number; w: number; d: number; h: number;
+  top: string; right: string; front: string; z?: number;
+}) {
+  return (
+    <g>
+      <polygon points={lpts([x + w, y, z + h], [x + w, y + d, z + h], [x + w, y + d, z], [x + w, y, z])} fill={right} />
+      <polygon points={lpts([x, y + d, z + h], [x + w, y + d, z + h], [x + w, y + d, z], [x, y + d, z])} fill={front} />
+      <polygon points={lpts([x, y, z + h], [x + w, y, z + h], [x + w, y + d, z + h], [x, y + d, z + h])} fill={top} />
     </g>
   );
 }
@@ -85,39 +113,42 @@ const ROUTES: Array<{ points: Array<[number, number]>; cyan?: boolean; dash?: bo
   { points: [[-70, -280], [-70, -140], [0, -140]], cyan: true, dash: true },
 ];
 
-// ===== Camión de reparto =====
-function Truck({ x, y }: { x: number; y: number }) {
+function roadD(from: number, to: number, y: number): string {
+  const a = iso(from, y, 0);
+  const b = iso(to, y, 0);
+  return `M${a[0].toFixed(1)} ${a[1].toFixed(1)} L${b[0].toFixed(1)} ${b[1].toFixed(1)}`;
+}
+
+const MOVING_TRUCKS = [
+  { y: 0, from: -260, to: 260, dur: 10, begin: "0s" },
+  { y: -70, from: -260, to: 260, dur: 13, begin: "-3s" },
+  { y: 70, from: -260, to: 260, dur: 11, begin: "-6s" },
+];
+
+// ===== Camión de reparto (dibujado alrededor de su origen) =====
+function Truck() {
   return (
     <g>
       {/* sombra de contacto */}
-      <polygon
-        points={pts(iso(x - 3, y + 4, 0), iso(x + 55, y + 4, 0), iso(x + 59, y + 24, 0), iso(x + 1, y + 24, 0))}
-        fill="rgba(0,0,0,0.30)"
-        filter="url(#blur-sm)"
-      />
-      {/* ruedas (detrás de la carrocería) */}
-      <ellipse cx={iso(x + 9, y + 18, 4)[0]} cy={iso(x + 9, y + 18, 4)[1]} rx="6.5" ry="4.6" fill="#0a1220" />
-      <ellipse cx={iso(x + 27, y + 18, 4)[0]} cy={iso(x + 27, y + 18, 4)[1]} rx="6.5" ry="4.6" fill="#0a1220" />
-      <ellipse cx={iso(x + 45, y + 18, 4)[0]} cy={iso(x + 45, y + 18, 4)[1]} rx="6.5" ry="4.6" fill="#0a1220" />
-
+      <polygon points={lpts([-3, 4, 0], [55, 4, 0], [59, 24, 0], [1, 24, 0])} fill="rgba(0,0,0,0.30)" filter="url(#blur-sm)" />
+      {/* ruedas (detrás) */}
+      <ellipse cx={liso(9, 18, 4)[0]} cy={liso(9, 18, 4)[1]} rx="6.5" ry="4.6" fill="#0a1220" />
+      <ellipse cx={liso(27, 18, 4)[0]} cy={liso(27, 18, 4)[1]} rx="6.5" ry="4.6" fill="#0a1220" />
+      <ellipse cx={liso(45, 18, 4)[0]} cy={liso(45, 18, 4)[1]} rx="6.5" ry="4.6" fill="#0a1220" />
       {/* caja de carga */}
-      <Box x={x + 4} y={y} w={36} d={18} h={26} z={8} top="url(#truck-top)" right="url(#truck-side)" front="url(#truck-front)" />
-      {/* franja naranja en la caja */}
-      <polygon
-        points={pts(iso(x + 4, y + 18, 20), iso(x + 40, y + 18, 20), iso(x + 40, y + 18, 17), iso(x + 4, y + 18, 17))}
-        fill="#F7931E"
-      />
-      {/* logo A&C */}
-      <polygon points={pts(iso(x + 15, y + 18, 31), iso(x + 30, y + 18, 31), iso(x + 30, y + 18, 25), iso(x + 15, y + 18, 25))} fill="#0e1a2e" opacity="0.7" />
-
+      <LBox x={4} y={0} w={36} d={18} h={26} z={8} top="url(#truck-top)" right="url(#truck-side)" front="url(#truck-front)" />
+      {/* franja naranja */}
+      <polygon points={lpts([4, 18, 20], [40, 18, 20], [40, 18, 17], [4, 18, 17])} fill="#F7931E" />
+      {/* logo */}
+      <polygon points={lpts([15, 18, 31], [30, 18, 31], [30, 18, 25], [15, 18, 25])} fill="#0e1a2e" opacity="0.7" />
       {/* cabina */}
-      <Box x={x + 40} y={y + 2} w={12} d={16} h={20} z={4} top="url(#cab-top)" right="url(#cab-side)" front="url(#cab-front)" />
+      <LBox x={40} y={2} w={12} d={16} h={20} z={4} top="url(#cab-top)" right="url(#cab-side)" front="url(#cab-front)" />
       {/* parabrisas */}
-      <polygon points={pts(iso(x + 43, y + 18, 21), iso(x + 51, y + 18, 21), iso(x + 51, y + 18, 12), iso(x + 43, y + 18, 12))} fill="url(#glass)" />
-      {/* llantas delanteras (sobre la carrocería) */}
-      <ellipse cx={iso(x + 9, y + 18, 4)[0]} cy={iso(x + 9, y + 18, 4)[1]} rx="4" ry="2.8" fill="#2e425e" />
-      <ellipse cx={iso(x + 27, y + 18, 4)[0]} cy={iso(x + 27, y + 18, 4)[1]} rx="4" ry="2.8" fill="#2e425e" />
-      <ellipse cx={iso(x + 45, y + 18, 4)[0]} cy={iso(x + 45, y + 18, 4)[1]} rx="4" ry="2.8" fill="#2e425e" />
+      <polygon points={lpts([43, 18, 21], [51, 18, 21], [51, 18, 12], [43, 18, 12])} fill="url(#glass)" />
+      {/* llantas delanteras */}
+      <ellipse cx={liso(9, 18, 4)[0]} cy={liso(9, 18, 4)[1]} rx="4" ry="2.8" fill="#2e425e" />
+      <ellipse cx={liso(27, 18, 4)[0]} cy={liso(27, 18, 4)[1]} rx="4" ry="2.8" fill="#2e425e" />
+      <ellipse cx={liso(45, 18, 4)[0]} cy={liso(45, 18, 4)[1]} rx="4" ry="2.8" fill="#2e425e" />
     </g>
   );
 }
@@ -135,7 +166,7 @@ function Pin({ x, y, color = "#F7931E" }: { x: number; y: number; color?: string
   );
 }
 
-export default function LoginMap3D() {
+export default function LoginMap3D({ transition = false }: { transition?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
 
   function onMove(event: React.MouseEvent<HTMLDivElement>) {
@@ -159,7 +190,7 @@ export default function LoginMap3D() {
       onMouseMove={onMove}
       onMouseLeave={onLeave}
       role="img"
-      aria-label="Ciudad logística isométrica 3D con rutas y camiones de reparto"
+      aria-label={transition ? "Rutas y camiones de reparto en movimiento" : "Ciudad logística isométrica 3D con rutas y camiones de reparto"}
     >
       <svg className="map3d-svg" viewBox="0 0 800 480" xmlns="http://www.w3.org/2000/svg">
         <defs>
@@ -185,8 +216,6 @@ export default function LoginMap3D() {
             <stop offset="0" stopColor="#29B9D7" />
             <stop offset="1" stopColor="#7FE3F5" />
           </linearGradient>
-
-          {/* materiales vehículos */}
           <linearGradient id="truck-top" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0" stopColor="#ffffff" />
             <stop offset="1" stopColor="#e7eefb" />
@@ -224,11 +253,9 @@ export default function LoginMap3D() {
           </filter>
         </defs>
 
-        {/* fondo */}
         <rect width="800" height="480" fill="url(#map-bg)" />
         <ellipse cx="400" cy="250" rx="380" ry="220" fill="url(#map-halo)" />
 
-        {/* suelo (plataforma isométrica) */}
         <polygon
           points={pts(iso(-280, -280), iso(280, -280), iso(280, 280), iso(-280, 280))}
           fill="url(#map-ground)"
@@ -236,7 +263,6 @@ export default function LoginMap3D() {
           strokeWidth="1.5"
         />
 
-        {/* cuadrícula isométrica */}
         <g stroke="rgba(130,180,255,0.09)" strokeWidth="0.6">
           {[-280, -210, -140, -70, 0, 70, 140, 210, 280].map((g) => (
             <line key={`gx-${g}`} x1={iso(g, -280)[0]} y1={iso(g, -280)[1]} x2={iso(g, 280)[0]} y2={iso(g, 280)[1]} />
@@ -246,7 +272,6 @@ export default function LoginMap3D() {
           ))}
         </g>
 
-        {/* red de calles */}
         <g>
           {ROADS.map((rx) => (
             <polygon key={`v-${rx}`} points={pts(iso(rx - 9, -280), iso(rx + 9, -280), iso(rx + 9, 280), iso(rx - 9, 280))} fill="#142641" />
@@ -254,7 +279,6 @@ export default function LoginMap3D() {
           {ROADS.map((ry) => (
             <polygon key={`h-${ry}`} points={pts(iso(-280, ry - 9), iso(280, ry - 9), iso(280, ry + 9), iso(-280, ry + 9))} fill="#142641" />
           ))}
-          {/* líneas de carril */}
           {ROADS.map((rx) => (
             <polyline key={`vl-${rx}`} points={pts(iso(rx, -280), iso(rx, 280))} fill="none" stroke="rgba(255,255,255,0.16)" strokeWidth="1" strokeDasharray="9 11" />
           ))}
@@ -263,7 +287,6 @@ export default function LoginMap3D() {
           ))}
         </g>
 
-        {/* rutas luminosas */}
         <g fill="none" strokeLinecap="round" strokeLinejoin="round" filter="url(#glow)">
           {ROUTES.map((r, i) => (
             <path
@@ -278,7 +301,6 @@ export default function LoginMap3D() {
           ))}
         </g>
 
-        {/* paquetes / cajas */}
         {PACKAGES.map(([px, py], i) => (
           <g key={`pkg-${i}`}>
             <polygon points={pts(iso(px, py), iso(px + 9, py), iso(px + 11, py + 3), iso(px + 2, py + 3))} fill="rgba(0,0,0,0.25)" />
@@ -290,14 +312,12 @@ export default function LoginMap3D() {
           </g>
         ))}
 
-        {/* edificios (pequeños, de atrás hacia adelante) */}
         {BUILDINGS.map((b, i) => {
           const pal = TONES[b.tone];
           const rows = Math.max(0, Math.floor((b.h - 6) / 13));
           const cols = Math.max(0, Math.floor((b.w - 6) / 9));
           return (
             <g key={`bld-${i}`}>
-              {/* sombra proyectada */}
               <polygon points={pts(iso(b.x, b.y, 0), iso(b.x + b.w, b.y, 0), iso(b.x + b.w + 7, b.y + 7, 0), iso(b.x + 7, b.y + 7, 0))} fill="rgba(0,0,0,0.22)" filter="url(#blur-sm)" />
               <Box x={b.x} y={b.y} w={b.w} d={b.d} h={b.h} top={pal.top} right={pal.right} front={pal.front} />
               <polyline
@@ -325,16 +345,24 @@ export default function LoginMap3D() {
           );
         })}
 
-        {/* camiones */}
-        <Truck x={76} y={0} />
-        <Truck x={-80} y={-70} />
-        <Truck x={60} y={70} />
+        {transition ? (
+          MOVING_TRUCKS.map((t, i) => (
+            <g key={`mt-${i}`}>
+              <Truck />
+              <animateMotion dur={`${t.dur}s`} begin={t.begin} repeatCount="indefinite" path={roadD(t.from, t.to, t.y)} />
+            </g>
+          ))
+        ) : (
+          <>
+            <g transform={`translate(${iso(76, 0)[0]}, ${iso(76, 0)[1]})`}><Truck /></g>
+            <g transform={`translate(${iso(-80, -70)[0]}, ${iso(-80, -70)[1]})`}><Truck /></g>
+            <g transform={`translate(${iso(60, 70)[0]}, ${iso(60, 70)[1]})`}><Truck /></g>
+          </>
+        )}
 
-        {/* marcadores */}
-        {PINS.map(([px, py], i) => (
+        {!transition && PINS.map(([px, py], i) => (
           <Pin key={`pin-${i}`} x={px} y={py} />
         ))}
-
       </svg>
       <div className="map3d-sheen" aria-hidden="true" />
     </div>
