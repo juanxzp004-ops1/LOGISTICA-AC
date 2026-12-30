@@ -43,7 +43,7 @@ import { useOrderLocationRealtime } from "@/lib/use-realtime";
 import VolumeChart from "./components/volume-chart";
 import UpgradeBanner from "./components/upgrade-banner";
 import Sidebar from "./components/sidebar";
-import { CHART_SLOTS, formatNumber, formatCurrency, formatDateTime, formatAgo, formatRelative, formatMMSS, escapeHtml, normalizeCity, type Metrics } from "./dashboard-utils";
+import { CHART_SLOTS, formatNumber, formatCurrency, formatDateTime, formatRelative, formatMMSS, escapeHtml, normalizeCity, type Metrics } from "./dashboard-utils";
 
 /* ============================================================
    Tipos y constantes
@@ -856,8 +856,6 @@ export default function DashboardWorkspace({ companyId, companyName, actorName, 
 
   const mapRemainingMs = lastMapSyncAt && nowMs ? Math.max(0, lastMapSyncAt + MAP_INTERVAL_MS - nowMs) : MAP_INTERVAL_MS;
   const ordersRemainingMs = lastOrdersSyncAt && nowMs ? Math.max(0, lastOrdersSyncAt + ORDERS_INTERVAL_MS - nowMs) : ORDERS_INTERVAL_MS;
-  const mapFreshness = lastMapSyncAt && nowMs ? formatAgo(Math.max(0, nowMs - lastMapSyncAt)) : "—";
-  const ordersFreshness = lastOrdersSyncAt && nowMs ? formatAgo(Math.max(0, nowMs - lastOrdersSyncAt)) : "—";
   const mapCountdown = formatMMSS(mapRemainingMs);
   const ordersCountdown = formatMMSS(ordersRemainingMs);
 
@@ -1879,19 +1877,15 @@ export default function DashboardWorkspace({ companyId, companyName, actorName, 
               <div className="d-sync-chips">
                 <div className="d-sync-chip" data-interval-ms={MAP_INTERVAL_MS}>
                   <MapPin size={15} aria-hidden="true" className="d-sync-icon is-brand" />
-                  <span className="d-sync-chip-label">Mapa (cada 4 min):</span>
-                  <span className="d-sync-fresh">Mapa actualizado: <strong className="d-js-map-freshness">{mapFreshness}</strong></span>
                   {hasActivity
-                    ? <span className="d-sync-next">· Próxima actualización en <strong className="d-js-map-countdown">{mapCountdown}</strong></span>
-                    : <span className="d-sync-next">· Pausada (sin actividad)</span>}
+                    ? <span className="d-sync-next">Próxima actualización en <strong className="d-js-map-countdown">{mapCountdown}</strong></span>
+                    : <span className="d-sync-next">Pausada (sin actividad)</span>}
                 </div>
                 <div className="d-sync-chip" data-interval-ms={ORDERS_INTERVAL_MS}>
                   <PackageCheck size={15} aria-hidden="true" className="d-sync-icon is-emerald" />
-                  <span className="d-sync-chip-label">Pedidos (cada 30 s):</span>
-                  <span className="d-sync-fresh">Pedidos actualizados: <strong className="d-js-orders-freshness">{ordersFreshness}</strong></span>
                   {hasActivity
-                    ? <span className="d-sync-next">· Próxima sync en <strong className="d-js-orders-countdown">{ordersCountdown}</strong></span>
-                    : <span className="d-sync-next">· Pausada (sin actividad)</span>}
+                    ? <span className="d-sync-next">Próxima actualización en <strong className="d-js-orders-countdown">{ordersCountdown}</strong></span>
+                    : <span className="d-sync-next">Pausada (sin actividad)</span>}
                 </div>
               </div>
             </section>
@@ -1954,8 +1948,7 @@ export default function DashboardWorkspace({ companyId, companyName, actorName, 
 
                   <div className="d-map-meta">
                     <span>
-                      Última actualización del mapa: <strong className="d-js-map-freshness">{mapFreshness}</strong>
-                      {" · "}Próxima actualización en <strong className="d-js-map-countdown">{mapCountdown}</strong>
+                      Próxima actualización en <strong className="d-js-map-countdown">{mapCountdown}</strong>
                     </span>
                     <span className="d-map-legend">
                       <span><i className="d-legend-dot is-pending" /> Pendiente</span>
@@ -1994,7 +1987,7 @@ export default function DashboardWorkspace({ companyId, companyName, actorName, 
                       Envíos en Curso <span className="d-tab-count">{visibleActiveOrders.length}</span>
                     </button>
                   </div>
-                  <span className="d-side-sync">Auto-sync 30s · Última sync: <strong className="d-js-orders-freshness">{ordersFreshness}</strong></span>
+                  <span className="d-side-sync">Próxima actualización en <strong className="d-js-orders-countdown">{ordersCountdown}</strong></span>
                 </div>
 
                 <div className="d-side-body">

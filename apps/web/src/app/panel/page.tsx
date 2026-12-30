@@ -2,7 +2,6 @@ import { redirect } from "next/navigation";
 import { getSupabaseServerClient } from "@/lib/supabase-server";
 import { getCompanySubscription } from "@/lib/subscriptions";
 import DashboardWorkspace from "./workspace";
-import "./dashboard.css";
 
 /**
  * /panel — Dashboard de Despacho y Rutas.

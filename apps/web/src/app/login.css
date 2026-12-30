@@ -15,9 +15,8 @@
 
 .login-container {
   display: flex;
-  width: 100vw;
-  height: 100vh;
-  min-height: 100vh;
+  width: 100%;
+  min-height: 100dvh;
   overflow: hidden;
   font-family: var(--lc-font);
   background: var(--lc-bg);
@@ -187,18 +186,18 @@
 .login-container .form-panel {
   flex: 1;
   display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 2rem;
+  max-height: 100dvh;
+  padding: 1.5rem 2rem;
   background: var(--lc-bg);
   overflow-y: auto;
 }
 
 .form-card {
+  margin: auto;
   width: 100%;
   max-width: 440px;
   background: #ffffff;
-  padding: 2.5rem;
+  padding: 2rem;
   border-radius: 16px;
   box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.04), 0 8px 10px -6px rgba(0, 0, 0, 0.04);
 }
@@ -361,10 +360,10 @@
 
 /* Footer del formulario */
 .form-footer {
-  margin-top: 2rem;
+  margin-top: 1.25rem;
   text-align: center;
   border-top: 1px solid #f1f5f9;
-  padding-top: 1.5rem;
+  padding-top: 1rem;
 }
 .support-link {
   display: inline-block;
@@ -372,7 +371,7 @@
   color: #3b82f6;
   text-decoration: none;
   font-weight: 500;
-  margin-bottom: 0.75rem;
+  margin-bottom: 0.5rem;
 }
 .support-link:hover {
   text-decoration: underline;
